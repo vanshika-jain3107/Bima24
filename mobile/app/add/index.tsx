@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -13,6 +13,12 @@ import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from "expo-audio";
 import { useI18n } from "../../src/i18n/index.js";
 import { BigButton } from "../../src/components/BigButton.js";
 import { SeniorInput } from "../../src/components/SeniorInput.js";
@@ -33,6 +39,21 @@ export default function AddPolicyScreen() {
   const [mode, setMode] = useState<"choose" | "manual">("choose");
   const [extracting, setExtracting] = useState(false);
 
+  // Audio recording states
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [showVoiceView, setShowVoiceView] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+    };
+  }, []);
+
   // Manual Form States
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [insurerName, setInsurerName] = useState("");
@@ -50,7 +71,7 @@ export default function AddPolicyScreen() {
     uri: string,
     mimeType: string,
     filename: string,
-    source: "pdf" | "photo" | "notebook"
+    source: "pdf" | "photo" | "notebook" | "voice"
   ) => {
     setExtracting(true);
 
@@ -80,18 +101,24 @@ export default function AddPolicyScreen() {
 
       const res = await apiFetch<{
         records: ExtractedRecord[];
+        transcript?: string | null;
         audits: AuditIssue[][];
       }>("/api/extract", {
         method: "POST",
         body: formData,
-        timeoutMs: 60000, // 60s timeout for OCR extraction
+        timeoutMs: 60000, // 60s timeout for OCR/voice extraction
       });
 
       if (res.records && res.records.length > 0) {
-        setReviewItemsFromExtraction(res.records, res.audits || []);
+        setReviewItemsFromExtraction(
+          res.records,
+          res.audits || [],
+          source,
+          res.transcript
+        );
         router.push("/add/review");
       } else {
-        throw new Error("No policy records detected in document");
+        throw new Error("No policy records detected");
       }
     } catch (err: unknown) {
       log.error("Extraction error", err);
@@ -116,6 +143,64 @@ export default function AddPolicyScreen() {
       Alert.alert("⚠️ " + t.extractFailed, msg, [{ text: t.ok }]);
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const startVoiceRecording = async () => {
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          "माइक की अनुमति / Microphone Permission",
+          t.micPermissionRequired,
+          [{ text: t.ok }]
+        );
+        return;
+      }
+
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+
+      setShowVoiceView(true);
+      setRecordingSeconds(0);
+
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setIsRecording(true);
+
+      timerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => {
+          if (prev >= 29) {
+            stopVoiceRecording();
+            return 30;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } catch (err) {
+      log.error("Failed to start voice recording", err);
+      Alert.alert("Error", "Could not start audio recording");
+    }
+  };
+
+  const stopVoiceRecording = async () => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setIsRecording(false);
+    setShowVoiceView(false);
+
+    try {
+      await recorder.stop();
+      const uri = recorder.uri;
+      if (uri) {
+        await handleUploadAndExtract(uri, "audio/m4a", "voice_note.m4a", "voice");
+      }
+    } catch (err) {
+      log.error("Failed to stop voice recording", err);
     }
   };
 
@@ -254,11 +339,46 @@ export default function AddPolicyScreen() {
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <Text style={styles.heading}>{t.addPolicyTitle}</Text>
 
+      {/* Voice Recording Modal / View */}
+      {showVoiceView ? (
+        <View style={styles.voiceCard}>
+          <Text style={styles.voiceTitle}>🎙️ {t.recordingTitle}</Text>
+          <Text style={styles.voiceTimer}>{recordingSeconds} / 30 s</Text>
+          <View style={styles.timerBarBackground}>
+            <View
+              style={[
+                styles.timerBarFill,
+                { width: `${(recordingSeconds / 30) * 100}%` },
+              ]}
+            />
+          </View>
+          <Text style={styles.voiceHint}>{t.recordingHint}</Text>
+
+          <View style={styles.voiceActions}>
+            <BigButton
+              title={t.stopRecording}
+              icon="⏹️"
+              variant="danger"
+              onPress={stopVoiceRecording}
+            />
+          </View>
+        </View>
+      ) : null}
+
       {mode === "choose" ? (
         <View style={styles.captureMethods}>
           <Text style={styles.sectionSubtitle}>{t.chooseInputMethod}</Text>
 
-          {/* Option 1: PDF Document */}
+          {/* Option 1: Voice Entry (30s) */}
+          <BigButton
+            title={t.btnVoiceEntry}
+            subtitle="Speak client name, vehicle no, dates aloud"
+            icon="🎤"
+            variant="success"
+            onPress={startVoiceRecording}
+          />
+
+          {/* Option 2: PDF Document */}
           <BigButton
             title={t.btnScanDocument}
             subtitle="Auto-extract all policy fields"
@@ -267,7 +387,7 @@ export default function AddPolicyScreen() {
             onPress={pickDocument}
           />
 
-          {/* Option 2: Camera Photo of Policy */}
+          {/* Option 3: Camera Photo of Policy */}
           <BigButton
             title={t.btnCameraPhoto}
             subtitle="Printed policy schedule photo"
@@ -276,7 +396,7 @@ export default function AddPolicyScreen() {
             onPress={() => takePhoto("photo")}
           />
 
-          {/* Option 3: Handwritten Notebook Photo */}
+          {/* Option 4: Handwritten Notebook Photo */}
           <BigButton
             title={t.btnNotebookPhoto}
             subtitle="Extract all rows from notebook register"
@@ -285,7 +405,7 @@ export default function AddPolicyScreen() {
             onPress={() => takePhoto("notebook")}
           />
 
-          {/* Option 4: Gallery Photo */}
+          {/* Option 5: Gallery Photo */}
           <BigButton
             title="🖼️ Gallery Photo"
             subtitle="Pick existing photo from phone"
@@ -299,7 +419,7 @@ export default function AddPolicyScreen() {
             <View style={styles.dividerLine} />
           </View>
 
-          {/* Option 5: Manual Form */}
+          {/* Option 6: Manual Form */}
           <BigButton
             title={t.btnManualEntry}
             icon="✍️"
@@ -477,5 +597,49 @@ const styles = StyleSheet.create({
     color: "#475569",
     marginTop: 8,
     textAlign: "center",
+  },
+  voiceCard: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 2,
+    borderColor: "#3B82F6",
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 20,
+    alignItems: "center",
+  },
+  voiceTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#1E3A8A",
+    marginBottom: 8,
+  },
+  voiceTimer: {
+    fontSize: 32,
+    fontWeight: "900",
+    color: "#DC2626",
+    marginVertical: 6,
+  },
+  timerBarBackground: {
+    width: "100%",
+    height: 8,
+    backgroundColor: "#DBEAFE",
+    borderRadius: 4,
+    overflow: "hidden",
+    marginVertical: 10,
+  },
+  timerBarFill: {
+    height: "100%",
+    backgroundColor: "#DC2626",
+  },
+  voiceHint: {
+    fontSize: 15,
+    color: "#475569",
+    textAlign: "center",
+    marginVertical: 10,
+    fontStyle: "italic",
+  },
+  voiceActions: {
+    width: "100%",
+    marginTop: 10,
   },
 });

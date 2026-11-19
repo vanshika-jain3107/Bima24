@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { env } from "../config/env.js";
 import { extractResponseSchema, ExtractResponse } from "../schemas/extract.js";
 import { GEMINI_EXTRACT_SCHEMA } from "./extractSchema.js";
-import { PDF_POLICY_PROMPT, NOTEBOOK_PROMPT } from "./prompts/index.js";
+import { PDF_POLICY_PROMPT, NOTEBOOK_PROMPT, VOICE_PROMPT } from "./prompts/index.js";
 import { logger } from "../utils/logger.js";
 import { AppError } from "../middleware/errors.js";
 
@@ -30,7 +30,12 @@ export interface ExtractInput {
 
 export async function extractPolicyData(input: ExtractInput): Promise<ExtractResponse> {
   const client = getAIClient();
-  const systemPrompt = input.source === "notebook" ? NOTEBOOK_PROMPT : PDF_POLICY_PROMPT;
+  const systemPrompt =
+    input.source === "voice"
+      ? VOICE_PROMPT
+      : input.source === "notebook"
+      ? NOTEBOOK_PROMPT
+      : PDF_POLICY_PROMPT;
   const base64Data = input.buffer.toString("base64");
 
   const modelName = env.GEMINI_MODEL;

@@ -18,9 +18,10 @@ import { generateUUID } from "../../src/lib/uuid.js";
 import { addToOutbox } from "../../src/db/index.js";
 import { flushOutbox } from "../../src/lib/sync.js";
 import { getPendingReviewItems, clearReviewItems, ReviewItem } from "../../src/lib/reviewStore.js";
+import { speakReadback, stopSpeech } from "../../src/lib/speech.js";
 
 export default function ReviewScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
 
   // Load from reviewStore if present, or fallback to a starter record
@@ -50,6 +51,26 @@ export default function ReviewScreen() {
   });
 
   const [saving, setSaving] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+
+  // Trigger spoken read-back if record came from voice
+  React.useEffect(() => {
+    const first = records[0];
+    if (first && first.data.source === "voice") {
+      setSpeaking(true);
+      speakReadback({
+        clientName: first.data.clientName,
+        vehicleNumber: first.data.vehicleNumber,
+        renewalDate: first.data.renewalDate,
+        lang,
+        onDone: () => setSpeaking(false),
+      });
+    }
+
+    return () => {
+      stopSpeech();
+    };
+  }, []);
 
   const updateField = (index: number, field: keyof PolicyInput, value: string) => {
     setRecords((prev) => {
@@ -161,6 +182,35 @@ export default function ReviewScreen() {
                 </View>
               ) : null}
             </View>
+
+            {item.rawText ? (
+              <View style={styles.rawTextContainer}>
+                <Text style={styles.rawTextLabel}>
+                  {item.data.source === "voice" ? "🗣️ Voice Transcript:" : "📝 Source Text:"}
+                </Text>
+                <Text style={styles.rawTextContent}>"{item.rawText}"</Text>
+              </View>
+            ) : null}
+
+            {item.data.source === "voice" ? (
+              <TouchableOpacity
+                style={styles.speakButton}
+                onPress={() => {
+                  setSpeaking(true);
+                  speakReadback({
+                    clientName: item.data.clientName,
+                    vehicleNumber: item.data.vehicleNumber,
+                    renewalDate: item.data.renewalDate,
+                    lang,
+                    onDone: () => setSpeaking(false),
+                  });
+                }}
+              >
+                <Text style={styles.speakButtonText}>
+                  🔊 {speaking ? "बोल रहा है..." : "दोबारा बोलकर सुनाएं / Listen Again"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
 
             {/* Audit Banners for this card */}
             {item.issues.map((issue, issueIdx) => (
@@ -283,6 +333,40 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "800",
     color: "#1E293B",
+  },
+  rawTextContainer: {
+    backgroundColor: "#F1F5F9",
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: "#3B82F6",
+  },
+  rawTextLabel: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#475569",
+    marginBottom: 2,
+  },
+  rawTextContent: {
+    fontSize: 16,
+    color: "#0F172A",
+    fontStyle: "italic",
+  },
+  speakButton: {
+    backgroundColor: "#EFF6FF",
+    borderWidth: 1.5,
+    borderColor: "#3B82F6",
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    alignSelf: "flex-start",
+    marginBottom: 12,
+  },
+  speakButtonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1D4ED8",
   },
   passedBadge: {
     backgroundColor: "#DCFCE7",

@@ -15,7 +15,9 @@ let pendingItems: ReviewItem[] = [];
 
 export function setReviewItemsFromExtraction(
   records: ExtractedRecord[],
-  audits: AuditIssue[][]
+  audits: AuditIssue[][],
+  source: "photo" | "pdf" | "notebook" | "voice" = "photo",
+  transcript?: string | null
 ): void {
   pendingItems = records.map((rec, i) => {
     return {
@@ -29,11 +31,11 @@ export function setReviewItemsFromExtraction(
         startDate: rec.startDate || "",
         renewalDate: rec.renewalDate || "",
         referenceName: rec.referenceName || null,
-        source: "photo",
+        source,
         notes: null,
       },
       issues: audits[i] || [],
-      rawText: rec.rawText,
+      rawText: source === "voice" && transcript ? transcript : rec.rawText,
       confidence: rec.confidence,
     };
   });

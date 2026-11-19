@@ -27,9 +27,17 @@ export interface Translations {
   btnScanDocument: string;
   btnCameraPhoto: string;
   btnNotebookPhoto: string;
+  btnVoiceEntry: string;
   btnManualEntry: string;
   extractingDocument: string;
   extractFailed: string;
+  // Voice
+  recordingTitle: string;
+  recordingHint: string;
+  stopRecording: string;
+  micPermissionRequired: string;
+  yesSave: string;
+  noEdit: string;
   vehicleNumberLabel: string;
   vehicleNumberPlaceholder: string;
   insurerNameLabel: string;
