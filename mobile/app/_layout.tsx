@@ -2,9 +2,11 @@ import React, { useEffect } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppState, View, ActivityIndicator } from "react-native";
+import * as Notifications from "expo-notifications";
 import { I18nProvider } from "../src/i18n/index.js";
 import { AuthProvider, useAuth } from "../src/context/AuthContext.js";
 import { flushOutbox } from "../src/lib/sync.js";
+import { initNotificationChannel } from "../src/lib/alarms.js";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +51,33 @@ function NavigationGate({ children }: { children: React.ReactNode }) {
     };
   }, [session]);
 
+  // Handle notification responses (e.g. user tapped renewal alarm)
+  useEffect(() => {
+    initNotificationChannel().catch(() => {});
+
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data;
+      if (data && typeof data.type === "string" && data.type.startsWith("due_renewal")) {
+        router.push("/due?speak=true");
+      }
+    });
+
+    Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response) {
+          const data = response.notification.request.content.data;
+          if (data && typeof data.type === "string" && data.type.startsWith("due_renewal")) {
+            router.push("/due?speak=true");
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      sub.remove();
+    };
+  }, [router]);
+
   if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" }}>
@@ -80,6 +109,7 @@ export default function RootLayout() {
               <Stack.Screen name="add/review" options={{ title: "Review / समीक्षा" }} />
               <Stack.Screen name="search" options={{ title: "Search Policies / खोजें" }} />
               <Stack.Screen name="due" options={{ title: "Due Renewals / रिन्यूअल" }} />
+              <Stack.Screen name="battery-guide" options={{ title: "Battery & Alarm Settings" }} />
               <Stack.Screen name="policy/[id]" options={{ title: "Policy Details" }} />
             </Stack>
           </NavigationGate>

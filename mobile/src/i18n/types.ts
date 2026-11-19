@@ -79,6 +79,21 @@ export interface Translations {
   stopSpeaking: string;
   snoozeOneHour: string;
   done: string;
+  batteryGuideTitle: string;
+  btnBatteryGuide: string;
+  testAlarm10s: string;
+  testAlarmScheduled: string;
+  snoozeSuccess: string;
+  hindiVoiceWarning: string;
+  hindiVoiceGuide: string;
+  openSettings: string;
+  disableBatteryOpt: string;
+  xiaomiGuideTitle: string;
+  xiaomiGuideSteps: string;
+  samsungGuideTitle: string;
+  samsungGuideSteps: string;
+  otherOemTitle: string;
+  otherOemSteps: string;
   // Common
   tryAgain: string;
   cancel: string;
