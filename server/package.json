@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --env-file=.env src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node --env-file=.env dist/index.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "sync:schemas": "node -e \"const fs=require('fs');fs.mkdirSync('../mobile/src/lib/schemas',{recursive:true});for(const f of fs.readdirSync('src/schemas'))fs.copyFileSync('src/schemas/'+f,'../mobile/src/lib/schemas/'+f);console.log('Schemas synced to mobile/src/lib/schemas');\""

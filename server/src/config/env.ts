@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+// Load .env automatically if present (Node 20.12+ / 22+ built-in)
+try {
+  process.loadEnvFile(".env");
+} catch {
+  // Fall back to existing process.env (e.g. test or container runtime)
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(8080),
