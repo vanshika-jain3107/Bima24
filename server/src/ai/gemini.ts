@@ -46,6 +46,7 @@ export async function extractPolicyData(input: ExtractInput): Promise<ExtractRes
 
   let attempt = 0;
   let lastErrorDetails: string | null = null;
+  let currentModel = modelName;
 
   while (attempt < 2) {
     attempt++;
@@ -55,7 +56,7 @@ export async function extractPolicyData(input: ExtractInput): Promise<ExtractRes
         : "Extract all policy information accurately according to the system instructions.";
 
       const response = await client.models.generateContent({
-        model: modelName,
+        model: currentModel,
         contents: [
           {
             role: "user",
@@ -122,6 +123,7 @@ export async function extractPolicyData(input: ExtractInput): Promise<ExtractRes
 
       if (attempt < 2) {
         lastErrorDetails = (err as Error).message;
+        currentModel = "gemini-3.1-flash-lite";
         continue;
       }
 
