@@ -28,6 +28,10 @@ app.get("/health", (_req, res) => {
 // Routes
 app.use("/api/profile", profileRouter);
 app.use("/api/policies", policiesRouter);
+app.get("/api/export.xlsx", (req, res, next) => {
+  req.url = "/export.xlsx";
+  policiesRouter(req, res, next);
+});
 app.use("/api/audit", auditRouter);
 app.use("/api/extract", extractRouter);
 app.use("/internal/cron", cronRouter);

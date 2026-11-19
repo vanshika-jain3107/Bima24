@@ -69,6 +69,10 @@ export interface Translations {
   editPolicy: string;
   markRenewed: string;
   callClient: string;
+  exportToExcel: string;
+  exporting: string;
+  exportSuccess: string;
+  noPoliciesToExport: string;
   // Due
   dueTomorrowTitle: string;
   dueWeekTitle: string;

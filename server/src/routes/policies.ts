@@ -9,6 +9,7 @@ import { addDays, format } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { IST_TIMEZONE } from "../utils/dates.js";
 import { AppError } from "../middleware/errors.js";
+import { generateRenewalsExcel } from "../services/excel.js";
 
 export const policiesRouter = Router();
 
@@ -119,6 +120,56 @@ policiesRouter.get("/", requireAuth, async (req: Request, res: Response, next: N
 
     const items = (data || []).map(mapPolicyRow);
     return res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/policies/export.xlsx — Export Filtered Policies to .xlsx
+policiesRouter.get("/export.xlsx", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const agentId = req.agentId!;
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const status = typeof req.query.status === "string" ? req.query.status : "";
+    const from = typeof req.query.from === "string" ? req.query.from : "";
+    const to = typeof req.query.to === "string" ? req.query.to : "";
+    const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
+
+    let query = supabaseAdmin
+      .from("policies")
+      .select("*")
+      .eq("agent_id", agentId)
+      .order("renewal_date", { ascending: true })
+      .limit(limit);
+
+    if (status && ["active", "renewed", "lapsed", "cancelled"].includes(status)) {
+      query = query.eq("status", status);
+    }
+    if (from) {
+      query = query.gte("renewal_date", from);
+    }
+    if (to) {
+      query = query.lte("renewal_date", to);
+    }
+    if (q) {
+      const normalizedQ = q.toUpperCase().replace(/\s+/g, "");
+      query = query.or(
+        `vehicle_number.ilike.%${normalizedQ}%,client_name.ilike.%${q}%,client_phone.ilike.%${q}%`
+      );
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return next(error);
+    }
+
+    const items = (data || []).map(mapPolicyRow);
+    const dateStr = getTodayIST();
+    const buffer = await generateRenewalsExcel(items, dateStr);
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="Bima24_Policies_${dateStr}.xlsx"`);
+    return res.send(buffer);
   } catch (err) {
     next(err);
   }

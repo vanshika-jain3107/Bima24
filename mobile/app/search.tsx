@@ -8,13 +8,18 @@ import {
   Linking,
   ActivityIndicator,
   RefreshControl,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Sharing from "expo-sharing";
 import { useI18n } from "../src/i18n/index.js";
 import { SeniorInput } from "../src/components/SeniorInput.js";
 import { apiFetch } from "../src/lib/api.js";
 import { Policy } from "../src/lib/schemas/policy.js";
+import { supabase } from "../src/lib/supabase.js";
+import { env } from "../src/config/env.js";
 
 export default function SearchScreen() {
   const { t } = useI18n();
@@ -22,6 +27,7 @@ export default function SearchScreen() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("active");
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data, isLoading, error, refetch, isRefetching } = useQuery<{ items: Policy[] }>({
     queryKey: ["policies", searchQuery, statusFilter],
@@ -39,11 +45,55 @@ export default function SearchScreen() {
     }
   };
 
+  const handleExport = async () => {
+    if (policies.length === 0) {
+      Alert.alert(t.appName, t.noPoliciesToExport);
+      return;
+    }
+
+    try {
+      setIsExporting(true);
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const token = session?.access_token;
+
+      const params = new URLSearchParams();
+      if (searchQuery.trim()) params.append("q", searchQuery.trim());
+      if (statusFilter) params.append("status", statusFilter);
+
+      const downloadUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/export.xlsx?${params.toString()}`;
+      const targetUri = `${FileSystem.cacheDirectory || ""}Bima24_Policies_${Date.now()}.xlsx`;
+
+      const downloadResult = await FileSystem.downloadAsync(downloadUrl, targetUri, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
+      if (downloadResult.status !== 200) {
+        throw new Error(`Download failed with status ${downloadResult.status}`);
+      }
+
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(downloadResult.uri, {
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          dialogTitle: t.btnSearchExport,
+          UTI: "com.microsoft.excel.xlsx",
+        });
+      } else {
+        Alert.alert(t.appName, t.exportSuccess);
+      }
+    } catch {
+      Alert.alert(t.appName, t.error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const policies = data?.items || [];
 
   return (
     <View style={styles.container}>
-      {/* Search Input */}
+      {/* Search Input & Filters */}
       <View style={styles.header}>
         <SeniorInput
           label={t.searchTitle}
@@ -74,6 +124,22 @@ export default function SearchScreen() {
             );
           })}
         </View>
+
+        {/* Export & Share Button */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity
+            style={styles.exportButton}
+            onPress={handleExport}
+            disabled={isExporting}
+            activeOpacity={0.8}
+          >
+            {isExporting ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.exportButtonText}>{t.exportToExcel}</Text>
+            )}
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* List */}
@@ -94,7 +160,12 @@ export default function SearchScreen() {
           data={policies}
           keyExtractor={(item) => item.id}
           refreshControl={
-            <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} />
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={() => {
+                refetch();
+              }}
+            />
           }
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
@@ -131,6 +202,7 @@ export default function SearchScreen() {
                   <TouchableOpacity
                     onPress={() => handleCall(item.clientPhone)}
                     style={styles.callButton}
+                    activeOpacity={0.8}
                   >
                     <Text style={styles.callButtonText}>📞 {t.callClient}</Text>
                   </TouchableOpacity>
@@ -152,6 +224,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingTop: 8,
+    paddingBottom: 12,
     backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: "#E2E8F0",
@@ -159,12 +232,13 @@ const styles = StyleSheet.create({
   filtersRow: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 12,
+    marginTop: 8,
   },
   filterPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: "center",
     backgroundColor: "#F1F5F9",
     borderWidth: 1.5,
     borderColor: "#CBD5E1",
@@ -181,9 +255,25 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: "#FFFFFF",
   },
+  actionRow: {
+    marginTop: 10,
+  },
+  exportButton: {
+    backgroundColor: "#059669",
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 50,
+  },
+  exportButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+  },
   listContent: {
     padding: 16,
-    gap: 14,
   },
   card: {
     backgroundColor: "#FFFFFF",
@@ -194,9 +284,9 @@ const styles = StyleSheet.create({
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    marginBottom: 12,
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    marginBottom: 14,
   },
   cardTop: {
     flexDirection: "row",
@@ -233,25 +323,25 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
   },
   renewalDate: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "700",
-    color: "#DC2626",
+    color: "#1E293B",
   },
   callButton: {
     backgroundColor: "#047857",
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 12,
   },
   callButtonText: {
     color: "#FFFFFF",
-    fontSize: 15,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "800",
   },
   centerContainer: {
     flex: 1,
@@ -284,15 +374,16 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     alignItems: "center",
-    paddingTop: 60,
+    paddingTop: 80,
   },
   emptyIcon: {
-    fontSize: 48,
+    fontSize: 54,
     marginBottom: 12,
   },
   emptyText: {
     fontSize: 20,
     color: "#64748B",
-    fontWeight: "600",
+    fontWeight: "700",
+    textAlign: "center",
   },
 });
