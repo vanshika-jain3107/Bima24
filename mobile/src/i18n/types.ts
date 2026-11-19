@@ -37,6 +37,13 @@ export interface Translations {
   saving: string;
   saveSuccess: string;
   savedOffline: string;
+  // Review & Auditor
+  reviewTitle: string;
+  saveAll: string;
+  applySuggestion: string;
+  hasErrors: string;
+  duplicateAction: string;
+  auditPassed: string;
   // Search & List
   searchTitle: string;
   searchPlaceholder: string;

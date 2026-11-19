@@ -6,6 +6,7 @@ import { generalLimiter } from "./middleware/rateLimit.js";
 import { errorHandler } from "./middleware/errors.js";
 import { profileRouter } from "./routes/profile.js";
 import { policiesRouter } from "./routes/policies.js";
+import { auditRouter } from "./routes/audit.js";
 import { cronRouter } from "./routes/cron.js";
 import { logger } from "./utils/logger.js";
 
@@ -24,6 +25,7 @@ app.get("/health", (_req, res) => {
 // Routes
 app.use("/api/profile", profileRouter);
 app.use("/api/policies", policiesRouter);
+app.use("/api/audit", auditRouter);
 app.use("/internal/cron", cronRouter);
 
 // Centralized error handler
