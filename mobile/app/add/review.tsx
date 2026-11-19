@@ -17,36 +17,37 @@ import { PolicyInput } from "../../src/lib/schemas/policy.js";
 import { generateUUID } from "../../src/lib/uuid.js";
 import { addToOutbox } from "../../src/db/index.js";
 import { flushOutbox } from "../../src/lib/sync.js";
-
-interface ReviewRecordItem {
-  data: PolicyInput;
-  issues: AuditIssue[];
-  resolveDuplicateAction?: boolean;
-}
+import { getPendingReviewItems, clearReviewItems, ReviewItem } from "../../src/lib/reviewStore.js";
 
 export default function ReviewScreen() {
   const { t } = useI18n();
   const router = useRouter();
 
-  // State initialized with sample or passed draft record
-  const [records, setRecords] = useState<ReviewRecordItem[]>([
-    {
-      data: {
-        clientId: generateUUID(),
-        clientName: "Rajesh Sharma",
-        clientPhone: "9829012345",
-        vehicleNumber: "RJ14CA1234",
-        insurerName: "ICICI Lombard",
-        policyType: "Comprehensive",
-        startDate: "2025-01-05",
-        renewalDate: "2026-01-04",
-        referenceName: "Mohan ji",
-        source: "manual",
-        notes: null,
+  // Load from reviewStore if present, or fallback to a starter record
+  const [records, setRecords] = useState<ReviewItem[]>(() => {
+    const existing = getPendingReviewItems();
+    if (existing.length > 0) {
+      return existing;
+    }
+    return [
+      {
+        data: {
+          clientId: generateUUID(),
+          clientName: "Rajesh Sharma",
+          clientPhone: "9829012345",
+          vehicleNumber: "RJ14CA1234",
+          insurerName: "ICICI Lombard",
+          policyType: "Comprehensive",
+          startDate: "2025-01-05",
+          renewalDate: "2026-01-04",
+          referenceName: "Mohan ji",
+          source: "manual",
+          notes: null,
+        },
+        issues: [],
       },
-      issues: [],
-    },
-  ]);
+    ];
+  });
 
   const [saving, setSaving] = useState(false);
 
@@ -116,10 +117,12 @@ export default function ReviewScreen() {
       const syncResult = await flushOutbox();
 
       if (syncResult.succeeded > 0) {
+        clearReviewItems();
         Alert.alert("✅ " + t.saveSuccess, undefined, [
           { text: t.ok, onPress: () => router.replace("/") },
         ]);
       } else {
+        clearReviewItems();
         Alert.alert("📱 " + t.savedOffline, undefined, [
           { text: t.ok, onPress: () => router.replace("/") },
         ]);

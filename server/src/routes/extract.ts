@@ -1,0 +1,123 @@
+import { Router, Request, Response, NextFunction } from "express";
+import multer from "multer";
+import { z } from "zod";
+import { requireAuth } from "../middleware/auth.js";
+import { extractLimiter } from "../middleware/rateLimit.js";
+import { env } from "../config/env.js";
+import { extractPolicyData } from "../ai/gemini.js";
+import { auditRecord, ActiveVehicleRecord } from "../auditor/audit.js";
+import { supabaseAdmin } from "../services/supabase.js";
+import { AppError } from "../middleware/errors.js";
+
+export const extractRouter = Router();
+
+const ALLOWED_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "audio/m4a",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/wav",
+  "audio/webm",
+]);
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: env.MAX_UPLOAD_MB * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(
+        new AppError({
+          code: "UNSUPPORTED_TYPE",
+          statusCode: 415,
+          message: `Unsupported file format (${file.mimetype}). Please upload a PDF or clear photo.`,
+        })
+      );
+    }
+  },
+});
+
+const sourceSchema = z.enum(["pdf", "photo", "notebook", "voice"]).default("photo");
+
+extractRouter.post(
+  "/",
+  requireAuth,
+  extractLimiter,
+  (req: Request, res: Response, next: NextFunction) => {
+    upload.single("file")(req, res, (err: unknown) => {
+      if (err) {
+        if ((err as { code?: string }).code === "LIMIT_FILE_SIZE") {
+          return next(
+            new AppError({
+              code: "FILE_TOO_LARGE",
+              statusCode: 413,
+              message: `File size exceeds ${env.MAX_UPLOAD_MB}MB limit`,
+            })
+          );
+        }
+        return next(err);
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const agentId = req.agentId!;
+      const file = req.file;
+
+      if (!file) {
+        throw new AppError({
+          code: "BAD_REQUEST",
+          statusCode: 400,
+          message: "No file was uploaded",
+        });
+      }
+
+      const sourceParsed = sourceSchema.safeParse(req.body.source);
+      const source = sourceParsed.success ? sourceParsed.data : "photo";
+
+      // 1. Call Gemini to extract structured records
+      const extraction = await extractPolicyData({
+        buffer: file.buffer,
+        mimeType: file.mimetype,
+        source,
+      });
+
+      // 2. Fetch existing active vehicles for auditor duplicate detection
+      const { data: activeRows } = await supabaseAdmin
+        .from("policies")
+        .select("vehicle_number, client_name, client_id, id")
+        .eq("agent_id", agentId)
+        .eq("status", "active")
+        .not("vehicle_number", "is", null);
+
+      const activeVehicles: ActiveVehicleRecord[] = (activeRows || []).map((row) => ({
+        vehicleNumber: String(row.vehicle_number),
+        clientName: String(row.client_name),
+        clientId: row.client_id ? String(row.client_id) : undefined,
+        policyId: String(row.id),
+      }));
+
+      // 3. Run Auditor engine on each extracted record
+      const audits = extraction.records.map((rec) => {
+        return auditRecord(rec, { activeVehicles });
+      });
+
+      return res.json({
+        records: extraction.records,
+        transcript: extraction.transcript,
+        documentNotes: extraction.documentNotes,
+        audits,
+      });
+    } catch (err) {
+      next(err);
+      return;
+    }
+  }
+);

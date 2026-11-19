@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import { app } from "./index.js";
+import { supabaseAdmin } from "./services/supabase.js";
 
 describe("Server Core Routes", () => {
   it("GET /health returns 200 { ok: true }", async () => {
@@ -27,5 +28,45 @@ describe("Server Core Routes", () => {
     const res = await request(app).get("/api/policies");
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  describe("POST /api/extract validation & security", () => {
+    it("rejects unauthenticated requests with 401", async () => {
+      const res = await request(app).post("/api/extract");
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe("UNAUTHORIZED");
+    });
+
+    it("rejects unsupported MIME types with 415", async () => {
+      vi.spyOn(supabaseAdmin.auth, "getUser").mockResolvedValueOnce({
+        data: { user: { id: "test-agent-id" } as any },
+        error: null,
+      });
+
+      const res = await request(app)
+        .post("/api/extract")
+        .set("Authorization", "Bearer valid-mock-token")
+        .attach("file", Buffer.from("hello world text file"), {
+          filename: "test.txt",
+          contentType: "text/plain",
+        });
+
+      expect(res.status).toBe(415);
+      expect(res.body.error.code).toBe("UNSUPPORTED_TYPE");
+    });
+
+    it("rejects when no file is uploaded with 400", async () => {
+      vi.spyOn(supabaseAdmin.auth, "getUser").mockResolvedValueOnce({
+        data: { user: { id: "test-agent-id" } as any },
+        error: null,
+      });
+
+      const res = await request(app)
+        .post("/api/extract")
+        .set("Authorization", "Bearer valid-mock-token");
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("BAD_REQUEST");
+    });
   });
 });

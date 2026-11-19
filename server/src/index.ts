@@ -7,6 +7,7 @@ import { errorHandler } from "./middleware/errors.js";
 import { profileRouter } from "./routes/profile.js";
 import { policiesRouter } from "./routes/policies.js";
 import { auditRouter } from "./routes/audit.js";
+import { extractRouter } from "./routes/extract.js";
 import { cronRouter } from "./routes/cron.js";
 import { logger } from "./utils/logger.js";
 
@@ -26,6 +27,7 @@ app.get("/health", (_req, res) => {
 app.use("/api/profile", profileRouter);
 app.use("/api/policies", policiesRouter);
 app.use("/api/audit", auditRouter);
+app.use("/api/extract", extractRouter);
 app.use("/internal/cron", cronRouter);
 
 // Centralized error handler

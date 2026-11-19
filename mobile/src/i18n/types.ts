@@ -23,6 +23,13 @@ export interface Translations {
   privacyNotice: string;
   // Add Policy
   addPolicyTitle: string;
+  chooseInputMethod: string;
+  btnScanDocument: string;
+  btnCameraPhoto: string;
+  btnNotebookPhoto: string;
+  btnManualEntry: string;
+  extractingDocument: string;
+  extractFailed: string;
   vehicleNumberLabel: string;
   vehicleNumberPlaceholder: string;
   insurerNameLabel: string;
