@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
@@ -12,7 +12,6 @@ import { useI18n } from "../../src/i18n/index";
 import { BigButton } from "../../src/components/BigButton";
 import { SeniorInput } from "../../src/components/SeniorInput";
 import { AuditBanner } from "../../src/components/AuditBanner";
-import { AuditIssue } from "../../src/lib/schemas/audit";
 import { PolicyInput } from "../../src/lib/schemas/policy";
 import { generateUUID } from "../../src/lib/uuid";
 import { addToOutbox } from "../../src/db/index";
@@ -50,6 +49,9 @@ export default function ReviewScreen() {
     ];
   });
 
+  // Keep a reference to the initial state for the Reset button
+  const initialRecordsRef = useRef<ReviewItem[]>(JSON.parse(JSON.stringify(records)));
+
   const [saving, setSaving] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
@@ -76,7 +78,18 @@ export default function ReviewScreen() {
     setRecords((prev) => {
       const next = [...prev];
       const target = { ...next[index].data, [field]: value };
-      next[index] = { ...next[index], data: target };
+
+      // Dynamically clear issues associated with this field once user types a non-empty value!
+      const updatedIssues = next[index].issues.filter((issue) => {
+        if (issue.field !== field) return true;
+        // If user typed something, clear the issue for this field
+        if (value.trim().length > 0) {
+          return false;
+        }
+        return true;
+      });
+
+      next[index] = { ...next[index], data: target, issues: updatedIssues };
       return next;
     });
   };
@@ -89,6 +102,19 @@ export default function ReviewScreen() {
       next[index] = {
         ...next[index],
         issues: next[index].issues.filter((i) => i.field !== suggestion.field),
+      };
+      return next;
+    });
+  };
+
+  const dismissIssue = (recordIndex: number, issueIndex: number) => {
+    setRecords((prev) => {
+      const next = [...prev];
+      const updatedIssues = [...next[recordIndex].issues];
+      updatedIssues.splice(issueIndex, 1);
+      next[recordIndex] = {
+        ...next[recordIndex],
+        issues: updatedIssues,
       };
       return next;
     });
@@ -107,26 +133,46 @@ export default function ReviewScreen() {
     Alert.alert("✓", t.duplicateAction);
   };
 
+  const handleReset = () => {
+    Alert.alert(
+      "🔄 " + t.btnReset,
+      t.resetConfirm,
+      [
+        { text: "Cancel / रद्द करें", style: "cancel" },
+        {
+          text: t.btnReset,
+          style: "destructive",
+          onPress: () => {
+            setRecords(JSON.parse(JSON.stringify(initialRecordsRef.current)));
+          },
+        },
+      ]
+    );
+  };
+
   // Check if any error blocks saving
   const hasBlockingErrors = records.some((r) =>
     r.issues.some((i) => i.severity === "error")
   );
 
-  const handleSaveAll = async () => {
-    if (hasBlockingErrors) {
-      Alert.alert("⚠️", t.hasErrors);
+  const handleSaveAll = async (forceSave = false) => {
+    if (hasBlockingErrors && !forceSave) {
+      Alert.alert(
+        "⚠️ " + t.hasErrors,
+        "Kuch fields mein issues hain. Kya aap inko theek maan kar fir bhi save karna chahte hain?",
+        [
+          { text: "Theek Karein / Edit", style: "cancel" },
+          {
+            text: t.saveAnyway,
+            onPress: () => handleSaveAll(true),
+          },
+        ]
+      );
       return;
     }
 
     setSaving(true);
     try {
-      const payload = {
-        records: records.map((r) => r.data),
-        acceptedWarnings: records.map((r) =>
-          r.issues.filter((i) => i.severity === "warning").map((i) => i.code)
-        ),
-      };
-
       // 1. Add to local SQLite outbox
       for (const item of records) {
         await addToOutbox(item.data.clientId, "policy_batch", {
@@ -137,18 +183,18 @@ export default function ReviewScreen() {
       // 2. Flush outbox
       const syncResult = await flushOutbox();
 
+      clearReviewItems();
       if (syncResult.succeeded > 0) {
-        clearReviewItems();
         Alert.alert("✅ " + t.saveSuccess, undefined, [
           { text: t.ok, onPress: () => router.replace("/") },
         ]);
       } else {
-        clearReviewItems();
         Alert.alert("📱 " + t.savedOffline, undefined, [
           { text: t.ok, onPress: () => router.replace("/") },
         ]);
       }
     } catch {
+      clearReviewItems();
       Alert.alert("📱 " + t.savedOffline, undefined, [
         { text: t.ok, onPress: () => router.replace("/") },
       ]);
@@ -159,11 +205,23 @@ export default function ReviewScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.title}>{t.reviewTitle}</Text>
-        <Text style={styles.recordCount}>
-          {records.length} {records.length === 1 ? "Record" : "Records"}
-        </Text>
+        <View>
+          <Text style={styles.title}>{t.reviewTitle}</Text>
+          <Text style={styles.recordCount}>
+            {records.length} {records.length === 1 ? "Record" : "Records"}
+          </Text>
+        </View>
+
+        {/* Header Reset Button */}
+        <TouchableOpacity
+          style={styles.headerResetButton}
+          onPress={handleReset}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.headerResetText}>🔄 {t.btnReset}</Text>
+        </TouchableOpacity>
       </View>
 
       {records.map((item, index) => {
@@ -219,6 +277,7 @@ export default function ReviewScreen() {
                 issue={issue}
                 onApplySuggestion={(sug) => applySuggestion(index, sug)}
                 onResolveDuplicate={() => markResolveDuplicate(index)}
+                onDismiss={() => dismissIssue(index, issueIdx)}
               />
             ))}
 
@@ -270,15 +329,23 @@ export default function ReviewScreen() {
         </View>
       ) : null}
 
+      {/* Action Buttons */}
       <View style={styles.saveContainer}>
         <BigButton
           title={saving ? t.saving : t.saveAll}
           icon="💾"
-          variant={hasBlockingErrors ? "secondary" : "primary"}
-          onPress={handleSaveAll}
-          disabled={hasBlockingErrors || saving}
+          variant="primary"
+          onPress={() => handleSaveAll(false)}
           loading={saving}
         />
+
+        <TouchableOpacity
+          style={styles.bottomResetButton}
+          onPress={handleReset}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.bottomResetText}>🔄 {t.btnReset}</Text>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
@@ -287,6 +354,7 @@ export default function ReviewScreen() {
 const styles = StyleSheet.create({
   container: {
     padding: 16,
+    paddingBottom: 60,
     backgroundColor: "#F8FAFC",
   },
   header: {
@@ -301,9 +369,24 @@ const styles = StyleSheet.create({
     color: "#0F172A",
   },
   recordCount: {
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "600",
     color: "#64748B",
+    marginTop: 2,
+  },
+  headerResetButton: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    elevation: 1,
+  },
+  headerResetText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#475569",
   },
   card: {
     backgroundColor: "#FFFFFF",
@@ -395,6 +478,21 @@ const styles = StyleSheet.create({
   },
   saveContainer: {
     marginTop: 8,
+    gap: 12,
     marginBottom: 40,
+  },
+  bottomResetButton: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 2,
+    borderColor: "#CBD5E1",
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bottomResetText: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#475569",
   },
 });

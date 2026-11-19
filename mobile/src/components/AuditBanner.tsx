@@ -7,12 +7,14 @@ export interface AuditBannerProps {
   issue: AuditIssue;
   onApplySuggestion?: (suggestion: { field: string; value: string }) => void;
   onResolveDuplicate?: () => void;
+  onDismiss?: () => void;
 }
 
 export function AuditBanner({
   issue,
   onApplySuggestion,
   onResolveDuplicate,
+  onDismiss,
 }: AuditBannerProps) {
   const { lang, t } = useI18n();
 
@@ -30,27 +32,39 @@ export function AuditBanner({
         </Text>
       </View>
 
-      {issue.suggestion && onApplySuggestion ? (
-        <TouchableOpacity
-          style={styles.suggestionButton}
-          onPress={() => onApplySuggestion(issue.suggestion!)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.suggestionButtonText}>
-            ✓ {t.applySuggestion}: "{issue.suggestion.value}"
-          </Text>
-        </TouchableOpacity>
-      ) : null}
+      <View style={styles.actionRow}>
+        {issue.suggestion && onApplySuggestion ? (
+          <TouchableOpacity
+            style={styles.suggestionButton}
+            onPress={() => onApplySuggestion(issue.suggestion!)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.suggestionButtonText}>
+              ✓ {t.applySuggestion}: "{issue.suggestion.value}"
+            </Text>
+          </TouchableOpacity>
+        ) : null}
 
-      {isDuplicate && onResolveDuplicate ? (
-        <TouchableOpacity
-          style={styles.duplicateButton}
-          onPress={onResolveDuplicate}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.duplicateButtonText}>🔄 {t.duplicateAction}</Text>
-        </TouchableOpacity>
-      ) : null}
+        {isDuplicate && onResolveDuplicate ? (
+          <TouchableOpacity
+            style={styles.duplicateButton}
+            onPress={onResolveDuplicate}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.duplicateButtonText}>🔄 {t.duplicateAction}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {onDismiss ? (
+          <TouchableOpacity
+            style={styles.dismissButton}
+            onPress={onDismiss}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.dismissButtonText}>{t.dismissIssue}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -91,8 +105,13 @@ const styles = StyleSheet.create({
   warningMessage: {
     color: "#92400E",
   },
+  actionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+  },
   suggestionButton: {
-    marginTop: 10,
     backgroundColor: "#1D4ED8",
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -105,7 +124,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   duplicateButton: {
-    marginTop: 10,
     backgroundColor: "#047857",
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -115,6 +133,20 @@ const styles = StyleSheet.create({
   duplicateButtonText: {
     color: "#FFFFFF",
     fontSize: 15,
+    fontWeight: "700",
+  },
+  dismissButton: {
+    backgroundColor: "#F1F5F9",
+    borderWidth: 1.5,
+    borderColor: "#94A3B8",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    alignSelf: "flex-start",
+  },
+  dismissButtonText: {
+    color: "#334155",
+    fontSize: 14,
     fontWeight: "700",
   },
 });

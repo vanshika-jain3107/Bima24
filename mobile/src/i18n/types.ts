@@ -63,6 +63,10 @@ export interface Translations {
   // Review & Auditor
   reviewTitle: string;
   saveAll: string;
+  btnReset: string;
+  resetConfirm: string;
+  dismissIssue: string;
+  saveAnyway: string;
   applySuggestion: string;
   hasErrors: string;
   duplicateAction: string;
