@@ -14,12 +14,12 @@ import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { useI18n } from "../src/i18n/index.js";
-import { SeniorInput } from "../src/components/SeniorInput.js";
-import { apiFetch } from "../src/lib/api.js";
-import { Policy } from "../src/lib/schemas/policy.js";
-import { supabase } from "../src/lib/supabase.js";
-import { env } from "../src/config/env.js";
+import { useI18n } from "../src/i18n/index";
+import { SeniorInput } from "../src/components/SeniorInput";
+import { apiFetch } from "../src/lib/api";
+import { Policy } from "../src/lib/schemas/policy";
+import { supabase } from "../src/lib/supabase";
+import { env } from "../src/config/env";
 
 export default function SearchScreen() {
   const { t } = useI18n();

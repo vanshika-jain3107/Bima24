@@ -1,7 +1,7 @@
-import { ExtractedRecord } from "./schemas/extract.js";
-import { AuditIssue } from "./schemas/audit.js";
-import { PolicyInput } from "./schemas/policy.js";
-import { generateUUID } from "./uuid.js";
+import { ExtractedRecord } from "./schemas/extract";
+import { AuditIssue } from "./schemas/audit";
+import { PolicyInput } from "./schemas/policy";
+import { generateUUID } from "./uuid";
 
 export interface ReviewItem {
   data: PolicyInput;

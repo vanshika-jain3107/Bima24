@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { useI18n } from "../i18n/index.js";
-import { Language } from "../i18n/types.js";
+import { useI18n } from "../i18n/index";
+import { Language } from "../i18n/types";
 
 export function LangToggle() {
   const { lang, setLanguage } = useI18n();

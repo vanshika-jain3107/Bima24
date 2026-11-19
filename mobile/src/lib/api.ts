@@ -1,6 +1,6 @@
-import { supabase } from "./supabase.js";
-import { env } from "../config/env.js";
-import { log } from "./logger.js";
+import { supabase } from "./supabase";
+import { env } from "../config/env";
+import { log } from "./logger";
 
 export interface ApiRequestOptions extends RequestInit {
   timeoutMs?: number;

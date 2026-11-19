@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
-import { env } from "../config/env.js";
+import { env } from "../config/env";
 
 const ExpoSecureStoreAdapter = {
   getItem: (key: string) => {

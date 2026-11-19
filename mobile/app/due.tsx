@@ -12,18 +12,18 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useI18n } from "../src/i18n/index.js";
-import { apiFetch } from "../src/lib/api.js";
-import { Policy } from "../src/lib/schemas/policy.js";
+import { useI18n } from "../src/i18n/index";
+import { apiFetch } from "../src/lib/api";
+import { Policy } from "../src/lib/schemas/policy";
 import {
   speakDueRenewalsList,
   stopSpeech,
   checkHindiVoiceAvailable,
-} from "../src/lib/speech.js";
+} from "../src/lib/speech";
 import {
   snoozeRenewalAlarm,
   scheduleRenewalAlarms,
-} from "../src/lib/alarms.js";
+} from "../src/lib/alarms";
 
 export default function DueScreen() {
   const { t, lang } = useI18n();

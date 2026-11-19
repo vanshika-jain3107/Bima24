@@ -1,6 +1,6 @@
-import { getPendingOutbox, removeOutboxItem, updateOutboxAttempt } from "../db/index.js";
-import { apiFetch, ApiError } from "./api.js";
-import { log } from "./logger.js";
+import { getPendingOutbox, removeOutboxItem, updateOutboxAttempt } from "../db/index";
+import { apiFetch, ApiError } from "./api";
+import { log } from "./logger";
 
 let isSyncing = false;
 

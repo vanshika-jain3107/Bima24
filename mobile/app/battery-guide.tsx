@@ -11,9 +11,9 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import * as IntentLauncher from "expo-intent-launcher";
-import { useI18n } from "../src/i18n/index.js";
-import { testAlarmIn10Seconds } from "../src/lib/alarms.js";
-import { log } from "../src/lib/logger.js";
+import { useI18n } from "../src/i18n/index";
+import { testAlarmIn10Seconds } from "../src/lib/alarms";
+import { log } from "../src/lib/logger";
 
 export default function BatteryGuideScreen() {
   const { t } = useI18n();

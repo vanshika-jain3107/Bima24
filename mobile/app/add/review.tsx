@@ -8,17 +8,17 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { useI18n } from "../../src/i18n/index.js";
-import { BigButton } from "../../src/components/BigButton.js";
-import { SeniorInput } from "../../src/components/SeniorInput.js";
-import { AuditBanner } from "../../src/components/AuditBanner.js";
-import { AuditIssue } from "../../src/lib/schemas/audit.js";
-import { PolicyInput } from "../../src/lib/schemas/policy.js";
-import { generateUUID } from "../../src/lib/uuid.js";
-import { addToOutbox } from "../../src/db/index.js";
-import { flushOutbox } from "../../src/lib/sync.js";
-import { getPendingReviewItems, clearReviewItems, ReviewItem } from "../../src/lib/reviewStore.js";
-import { speakReadback, stopSpeech } from "../../src/lib/speech.js";
+import { useI18n } from "../../src/i18n/index";
+import { BigButton } from "../../src/components/BigButton";
+import { SeniorInput } from "../../src/components/SeniorInput";
+import { AuditBanner } from "../../src/components/AuditBanner";
+import { AuditIssue } from "../../src/lib/schemas/audit";
+import { PolicyInput } from "../../src/lib/schemas/policy";
+import { generateUUID } from "../../src/lib/uuid";
+import { addToOutbox } from "../../src/db/index";
+import { flushOutbox } from "../../src/lib/sync";
+import { getPendingReviewItems, clearReviewItems, ReviewItem } from "../../src/lib/reviewStore";
+import { speakReadback, stopSpeech } from "../../src/lib/speech";
 
 export default function ReviewScreen() {
   const { t, lang } = useI18n();

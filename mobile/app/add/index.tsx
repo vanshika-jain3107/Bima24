@@ -19,18 +19,18 @@ import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
 } from "expo-audio";
-import { useI18n } from "../../src/i18n/index.js";
-import { BigButton } from "../../src/components/BigButton.js";
-import { SeniorInput } from "../../src/components/SeniorInput.js";
-import { addToOutbox, getDatabase } from "../../src/db/index.js";
-import { flushOutbox } from "../../src/lib/sync.js";
-import { generateUUID } from "../../src/lib/uuid.js";
-import { policyInputSchema } from "../../src/lib/schemas/policy.js";
-import { apiFetch, ApiError } from "../../src/lib/api.js";
-import { ExtractedRecord } from "../../src/lib/schemas/extract.js";
-import { AuditIssue } from "../../src/lib/schemas/audit.js";
-import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore.js";
-import { log } from "../../src/lib/logger.js";
+import { useI18n } from "../../src/i18n/index";
+import { BigButton } from "../../src/components/BigButton";
+import { SeniorInput } from "../../src/components/SeniorInput";
+import { addToOutbox, getDatabase } from "../../src/db/index";
+import { flushOutbox } from "../../src/lib/sync";
+import { generateUUID } from "../../src/lib/uuid";
+import { policyInputSchema } from "../../src/lib/schemas/policy";
+import { apiFetch, ApiError } from "../../src/lib/api";
+import { ExtractedRecord } from "../../src/lib/schemas/extract";
+import { AuditIssue } from "../../src/lib/schemas/audit";
+import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore";
+import { log } from "../../src/lib/logger";
 
 export default function AddPolicyScreen() {
   const { t } = useI18n();

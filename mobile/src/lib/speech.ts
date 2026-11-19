@@ -1,7 +1,7 @@
 import * as Speech from "expo-speech";
-import { log } from "./logger.js";
-import { Language } from "../i18n/types.js";
-import { Policy } from "./schemas/policy.js";
+import { log } from "./logger";
+import { Language } from "../i18n/types";
+import { Policy } from "./schemas/policy";
 
 export function formatPlateForSpeech(plate: string | null | undefined): string {
   if (!plate) return "";

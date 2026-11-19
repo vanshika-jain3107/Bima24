@@ -2,12 +2,12 @@ import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, Alert, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useI18n } from "../../src/i18n/index.js";
-import { SeniorInput } from "../../src/components/SeniorInput.js";
-import { BigButton } from "../../src/components/BigButton.js";
-import { apiFetch } from "../../src/lib/api.js";
-import { Policy } from "../../src/lib/schemas/policy.js";
-import { generateUUID } from "../../src/lib/uuid.js";
+import { useI18n } from "../../src/i18n/index";
+import { SeniorInput } from "../../src/components/SeniorInput";
+import { BigButton } from "../../src/components/BigButton";
+import { apiFetch } from "../../src/lib/api";
+import { Policy } from "../../src/lib/schemas/policy";
+import { generateUUID } from "../../src/lib/uuid";
 
 export default function PolicyDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

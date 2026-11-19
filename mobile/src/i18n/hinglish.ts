@@ -1,4 +1,4 @@
-import { Translations } from "./types.js";
+import { Translations } from "./types";
 
 export const hinglish: Translations = {
   appName: "Bima24",

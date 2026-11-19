@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
-import { useI18n } from "../src/i18n/index.js";
-import { BigButton } from "../src/components/BigButton.js";
-import { LangToggle } from "../src/components/LangToggle.js";
-import { getPendingOutbox } from "../src/db/index.js";
-import { flushOutbox } from "../src/lib/sync.js";
+import { useI18n } from "../src/i18n/index";
+import { BigButton } from "../src/components/BigButton";
+import { LangToggle } from "../src/components/LangToggle";
+import { getPendingOutbox } from "../src/db/index";
+import { flushOutbox } from "../src/lib/sync";
 
 export default function HomeScreen() {
   const { t } = useI18n();

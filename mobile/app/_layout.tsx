@@ -3,10 +3,10 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppState, View, ActivityIndicator } from "react-native";
 import * as Notifications from "expo-notifications";
-import { I18nProvider } from "../src/i18n/index.js";
-import { AuthProvider, useAuth } from "../src/context/AuthContext.js";
-import { flushOutbox } from "../src/lib/sync.js";
-import { initNotificationChannel } from "../src/lib/alarms.js";
+import { I18nProvider } from "../src/i18n/index";
+import { AuthProvider, useAuth } from "../src/context/AuthContext";
+import { flushOutbox } from "../src/lib/sync";
+import { initNotificationChannel } from "../src/lib/alarms";
 
 const queryClient = new QueryClient({
   defaultOptions: {

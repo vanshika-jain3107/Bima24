@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { AuditIssue } from "../lib/schemas/audit.js";
-import { useI18n } from "../i18n/index.js";
+import { AuditIssue } from "../lib/schemas/audit";
+import { useI18n } from "../i18n/index";
 
 export interface AuditBannerProps {
   issue: AuditIssue;

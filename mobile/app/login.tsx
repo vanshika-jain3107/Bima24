@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from "react-native";
-import { supabase } from "../src/lib/supabase.js";
-import { useI18n } from "../src/i18n/index.js";
-import { BigButton } from "../src/components/BigButton.js";
-import { SeniorInput } from "../src/components/SeniorInput.js";
-import { LangToggle } from "../src/components/LangToggle.js";
+import { supabase } from "../src/lib/supabase";
+import { useI18n } from "../src/i18n/index";
+import { BigButton } from "../src/components/BigButton";
+import { SeniorInput } from "../src/components/SeniorInput";
+import { LangToggle } from "../src/components/LangToggle";
 
 export default function LoginScreen() {
   const { t } = useI18n();

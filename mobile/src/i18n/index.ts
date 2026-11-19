@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import * as SecureStore from "expo-secure-store";
-import { Language, Translations } from "./types.js";
-import { hi } from "./hi.js";
-import { hinglish } from "./hinglish.js";
-import { en } from "./en.js";
+import { Language, Translations } from "./types";
+import { hi } from "./hi";
+import { hinglish } from "./hinglish";
+import { en } from "./en";
 
 const translations: Record<Language, Translations> = {
   hi,

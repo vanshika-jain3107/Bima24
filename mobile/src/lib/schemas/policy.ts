@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type AuditIssue } from "./audit.js";
+import { type AuditIssue } from "./audit";
 
 export const PLATE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/;
 export const PHONE_REGEX = /^[6-9][0-9]{9}$/;

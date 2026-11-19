@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Session, User } from "@supabase/supabase-js";
-import { supabase } from "../lib/supabase.js";
-import { log } from "../lib/logger.js";
+import { supabase } from "../lib/supabase";
+import { log } from "../lib/logger";
 
 interface AuthContextType {
   session: Session | null;

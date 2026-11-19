@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { Policy } from "./schemas/policy.js";
-import { log } from "./logger.js";
+import { Policy } from "./schemas/policy";
+import { log } from "./logger";
 
 export const RENEWAL_CHANNEL_ID = "renewal-alarms";
 
