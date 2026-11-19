@@ -17,10 +17,16 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/webp",
   "audio/m4a",
+  "audio/x-m4a",
   "audio/mp4",
   "audio/mpeg",
   "audio/wav",
   "audio/webm",
+  "audio/aac",
+  "audio/ogg",
+  "audio/3gpp",
+  "audio/3gp",
+  "audio/amr",
 ]);
 
 const upload = multer({

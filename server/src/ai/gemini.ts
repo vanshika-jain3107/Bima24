@@ -30,6 +30,10 @@ export interface ExtractInput {
 
 export async function extractPolicyData(input: ExtractInput): Promise<ExtractResponse> {
   const client = getAIClient();
+  let mimeType = input.mimeType;
+  if (mimeType === "audio/x-m4a") mimeType = "audio/m4a";
+  if (mimeType === "audio/3gp" || mimeType === "audio/3gpp") mimeType = "audio/mp4";
+
   const systemPrompt =
     input.source === "voice"
       ? VOICE_PROMPT
@@ -58,7 +62,7 @@ export async function extractPolicyData(input: ExtractInput): Promise<ExtractRes
             parts: [
               {
                 inlineData: {
-                  mimeType: input.mimeType,
+                  mimeType,
                   data: base64Data,
                 },
               },

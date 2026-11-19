@@ -88,11 +88,22 @@ export default function AddPolicyScreen() {
         finalUri = manipulated.uri;
       }
 
+      let uploadUri = finalUri;
+      if (
+        Platform.OS === "android" &&
+        !uploadUri.startsWith("file://") &&
+        !uploadUri.startsWith("content://")
+      ) {
+        uploadUri = `file://${uploadUri}`;
+      } else if (Platform.OS === "ios") {
+        uploadUri = uploadUri.replace("file://", "");
+      }
+
       const formData = new FormData();
       formData.append("source", source);
       // @ts-expect-error React Native custom FormData file object
       formData.append("file", {
-        uri: Platform.OS === "android" ? finalUri : finalUri.replace("file://", ""),
+        uri: uploadUri,
         name: filename,
         type: mimeType,
       });
@@ -195,6 +206,8 @@ export default function AddPolicyScreen() {
 
     try {
       await recorder.stop();
+      // Brief delay to allow native audio buffer to flush to file
+      await new Promise((resolve) => setTimeout(resolve, 250));
       const uri = recorder.uri;
       if (uri) {
         await handleUploadAndExtract(uri, "audio/m4a", "voice_note.m4a", "voice");
