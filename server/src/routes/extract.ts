@@ -62,6 +62,10 @@ extractRouter.post(
   requireAuth,
   extractLimiter,
   (req: Request, res: Response, next: NextFunction) => {
+    // If client sent JSON with base64, bypass multer
+    if (req.is("application/json") || req.headers["content-type"]?.includes("application/json")) {
+      return next();
+    }
     upload.single("file")(req, res, (err: unknown) => {
       if (err) {
         if ((err as { code?: string }).code === "LIMIT_FILE_SIZE") {
@@ -81,24 +85,34 @@ extractRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const agentId = req.agentId!;
-      const file = req.file;
+      let buffer: Buffer;
+      let rawMime: string;
+      let filename: string;
 
-      if (!file) {
+      if (req.body && req.body.fileBase64) {
+        buffer = Buffer.from(req.body.fileBase64, "base64");
+        rawMime = req.body.mimeType || "application/pdf";
+        filename = req.body.filename || "upload.pdf";
+      } else if (req.file) {
+        buffer = req.file.buffer;
+        rawMime = req.file.mimetype;
+        filename = req.file.originalname;
+      } else {
         throw new AppError({
           code: "BAD_REQUEST",
           statusCode: 400,
-          message: "No file was uploaded",
+          message: "No file was uploaded or provided in body",
         });
       }
 
       const sourceParsed = sourceSchema.safeParse(req.body.source);
       const source = sourceParsed.success ? sourceParsed.data : "photo";
 
-      let mimeType = file.mimetype;
+      let mimeType = rawMime;
       if (mimeType === "image/jpg" || mimeType === "image/pjpeg") mimeType = "image/jpeg";
       if (mimeType === "image/x-png") mimeType = "image/png";
       if (mimeType === "application/octet-stream") {
-        if (file.originalname?.toLowerCase().endsWith(".pdf") || file.buffer.slice(0, 4).toString() === "%PDF") {
+        if (filename.toLowerCase().endsWith(".pdf") || buffer.slice(0, 4).toString() === "%PDF") {
           mimeType = "application/pdf";
         } else {
           mimeType = "image/jpeg";
@@ -107,7 +121,7 @@ extractRouter.post(
 
       // 1. Call Gemini to extract structured records
       const extraction = await extractPolicyData({
-        buffer: file.buffer,
+        buffer,
         mimeType,
         source,
       });

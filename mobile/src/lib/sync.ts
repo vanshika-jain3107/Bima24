@@ -39,9 +39,13 @@ export async function flushOutbox(): Promise<{ processed: number; succeeded: num
         const errorMessage = err instanceof Error ? err.message : "Sync error";
         log.warn(`Outbox item ${item.id} sync failed: ${errorMessage}`);
 
-        // If duplicate vehicle or unprocessable error, don't retry forever
-        if (err instanceof ApiError && (err.statusCode === 409 || err.statusCode === 422)) {
-          await updateOutboxAttempt(item.id, item.attempts + 1, `${err.code}: ${err.message}`);
+        // If client error (invalid payload, duplicate vehicle, or unprocessable), remove corrupted outbox item
+        if (
+          err instanceof ApiError &&
+          (err.statusCode === 400 || err.statusCode === 409 || err.statusCode === 422)
+        ) {
+          log.warn(`Removing permanently invalid outbox item ${item.id}: ${errorMessage}`);
+          await removeOutboxItem(item.id);
         } else {
           await updateOutboxAttempt(item.id, item.attempts + 1, errorMessage);
         }

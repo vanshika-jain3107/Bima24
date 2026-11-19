@@ -35,6 +35,27 @@ import { AuditIssue } from "../../src/lib/schemas/audit";
 import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore";
 import { log } from "../../src/lib/logger";
 
+async function readUriAsBase64(uri: string): Promise<string> {
+  try {
+    return await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } catch {
+    // Robust fallback using native fetch blob + FileReader for DocumentPicker/external cache URIs
+    const res = await fetch(uri);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const str = reader.result as string;
+        resolve(str.includes(",") ? str.split(",")[1] : str);
+      };
+      reader.onerror = () => reject(new Error("Could not read document data"));
+      reader.readAsDataURL(blob);
+    });
+  }
+}
+
 export default function AddPolicyScreen() {
   const { t } = useI18n();
   const router = useRouter();
@@ -103,44 +124,24 @@ export default function AddPolicyScreen() {
         }
       }
 
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token;
+      const fileBase64 = await readUriAsBase64(finalUri);
 
-      const apiUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/extract`;
-      log.info(`Uploading ${filename} (${source}, mime=${uploadMimeType}) to ${apiUrl}...`);
+      log.info(`Sending ${filename} (${source}, mime=${uploadMimeType}) for extraction...`);
 
-      const uploadResult = await FileSystem.uploadAsync(apiUrl, finalUri, {
-        httpMethod: "POST",
-        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-        fieldName: "file",
-        mimeType: uploadMimeType,
-        parameters: {
-          source: source,
-        },
-        headers: {
-          Accept: "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-
-      if (uploadResult.status < 200 || uploadResult.status >= 300) {
-        let errMessage = `Extraction failed with status ${uploadResult.status}`;
-        try {
-          const parsed = JSON.parse(uploadResult.body);
-          if (parsed?.error?.message) {
-            errMessage = parsed.error.message;
-          }
-        } catch {
-          // ignore json parse error
-        }
-        throw new Error(errMessage);
-      }
-
-      const res = JSON.parse(uploadResult.body) as {
+      const res = await apiFetch<{
         records: ExtractedRecord[];
         transcript?: string | null;
         audits: AuditIssue[][];
-      };
+      }>("/api/extract", {
+        method: "POST",
+        body: JSON.stringify({
+          fileBase64,
+          mimeType: uploadMimeType,
+          filename,
+          source,
+        }),
+        timeoutMs: 60000,
+      });
 
       if (res.records && res.records.length > 0) {
         setReviewItemsFromExtraction(

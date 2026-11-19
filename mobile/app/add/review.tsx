@@ -175,8 +175,34 @@ export default function ReviewScreen() {
     try {
       // 1. Add to local SQLite outbox
       for (const item of records) {
-        await addToOutbox(item.data.clientId, "policy_batch", {
-          records: [item.data],
+        const sanitizedData: PolicyInput = {
+          clientId: item.data.clientId || generateUUID(),
+          vehicleNumber: item.data.vehicleNumber
+            ? item.data.vehicleNumber.toUpperCase().replace(/\s+/g, "")
+            : null,
+          insurerName: (item.data.insurerName || "General Insurance").trim(),
+          policyType: (item.data.policyType || "Comprehensive").trim(),
+          startDate:
+            item.data.startDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.startDate)
+              ? item.data.startDate
+              : new Date().toISOString().slice(0, 10),
+          renewalDate:
+            item.data.renewalDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.renewalDate)
+              ? item.data.renewalDate
+              : new Date().toISOString().slice(0, 10),
+          clientName: (item.data.clientName || "Valued Client").trim(),
+          clientPhone:
+            item.data.clientPhone &&
+            item.data.clientPhone.replace(/\D/g, "").length === 10
+              ? item.data.clientPhone.replace(/\D/g, "")
+              : null,
+          referenceName: item.data.referenceName ? item.data.referenceName.trim() : null,
+          source: (item.data.source as PolicyInput["source"]) || "manual",
+          notes: item.data.notes ? item.data.notes.trim() : null,
+        };
+
+        await addToOutbox(sanitizedData.clientId, "policy_batch", {
+          records: [sanitizedData],
         });
       }
 
