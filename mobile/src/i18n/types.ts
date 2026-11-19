@@ -14,11 +14,19 @@ export interface Translations {
   statusOffline: string;
   // Auth
   loginTitle: string;
+  signupTitle: string;
   emailLabel: string;
   passwordLabel: string;
+  nameLabel: string;
+  whatsappLabel: string;
   btnLogin: string;
+  btnSignup: string;
   loggingIn: string;
+  signingUp: string;
   loginError: string;
+  signupSuccess: string;
+  dontHaveAccount: string;
+  alreadyHaveAccount: string;
   logout: string;
   privacyNotice: string;
   // Add Policy
