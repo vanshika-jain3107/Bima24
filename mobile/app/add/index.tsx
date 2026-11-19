@@ -80,28 +80,40 @@ export default function AddPolicyScreen() {
 
     try {
       let finalUri = uri;
+      let uploadMimeType = mimeType || "application/pdf";
+      if (uploadMimeType === "image/jpg") uploadMimeType = "image/jpeg";
 
       // Compress images before upload (max 1600px long side, JPEG quality 0.7)
-      if (mimeType.startsWith("image/")) {
-        const manipulated = await manipulateAsync(
-          uri,
-          [{ resize: { width: 1600 } }],
-          { compress: 0.7, format: SaveFormat.JPEG }
-        );
-        finalUri = manipulated.uri;
+      if (
+        uploadMimeType.startsWith("image/") ||
+        filename.match(/\.(jpe?g|png|webp|heic)$/i)
+      ) {
+        try {
+          const manipulated = await manipulateAsync(
+            uri,
+            [{ resize: { width: 1600 } }],
+            { compress: 0.7, format: SaveFormat.JPEG }
+          );
+          finalUri = manipulated.uri;
+          uploadMimeType = "image/jpeg";
+        } catch (manipErr) {
+          log.warn("Image manipulation skipped, using original uri", {
+            error: String(manipErr),
+          });
+        }
       }
 
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
 
       const apiUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/extract`;
-      log.info(`Uploading ${filename} (${source}) to ${apiUrl}...`);
+      log.info(`Uploading ${filename} (${source}, mime=${uploadMimeType}) to ${apiUrl}...`);
 
       const uploadResult = await FileSystem.uploadAsync(apiUrl, finalUri, {
         httpMethod: "POST",
         uploadType: FileSystem.FileSystemUploadType.MULTIPART,
         fieldName: "file",
-        mimeType: mimeType,
+        mimeType: uploadMimeType,
         parameters: {
           source: source,
         },
@@ -236,9 +248,14 @@ export default function AddPolicyScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        const mime = asset.mimeType || "application/pdf";
+        const filename = asset.name || "policy.pdf";
+        let mime = asset.mimeType || "";
+        if (!mime || mime === "application/octet-stream") {
+          mime = filename.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg";
+        }
+        if (mime === "image/jpg") mime = "image/jpeg";
         const source = mime.includes("pdf") ? "pdf" : "photo";
-        await handleUploadAndExtract(asset.uri, mime, asset.name || "policy.pdf", source);
+        await handleUploadAndExtract(asset.uri, mime, filename, source);
       }
     } catch (err) {
       log.error("Document picker error", err);
@@ -260,10 +277,13 @@ export default function AddPolicyScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        const filename = asset.fileName || "capture.jpg";
+        let mime = asset.mimeType || "image/jpeg";
+        if (mime === "image/jpg") mime = "image/jpeg";
         await handleUploadAndExtract(
           asset.uri,
-          asset.mimeType || "image/jpeg",
-          "capture.jpg",
+          mime,
+          filename,
           source
         );
       }
@@ -274,6 +294,12 @@ export default function AddPolicyScreen() {
 
   const pickGallery = async () => {
     try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("Permission", "Gallery permission is required to select photos.");
+        return;
+      }
+
       const result = await ImagePicker.launchImageLibraryAsync({
         allowsEditing: false,
         quality: 0.8,
@@ -281,10 +307,13 @@ export default function AddPolicyScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
+        const filename = asset.fileName || "gallery.jpg";
+        let mime = asset.mimeType || "image/jpeg";
+        if (mime === "image/jpg") mime = "image/jpeg";
         await handleUploadAndExtract(
           asset.uri,
-          asset.mimeType || "image/jpeg",
-          "gallery.jpg",
+          mime,
+          filename,
           "photo"
         );
       }

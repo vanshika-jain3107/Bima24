@@ -13,9 +13,15 @@ export const extractRouter = Router();
 
 const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
+  "application/octet-stream",
   "image/jpeg",
+  "image/jpg",
+  "image/pjpeg",
   "image/png",
+  "image/x-png",
   "image/webp",
+  "image/heic",
+  "image/heif",
   "audio/m4a",
   "audio/x-m4a",
   "audio/mp4",
@@ -88,10 +94,21 @@ extractRouter.post(
       const sourceParsed = sourceSchema.safeParse(req.body.source);
       const source = sourceParsed.success ? sourceParsed.data : "photo";
 
+      let mimeType = file.mimetype;
+      if (mimeType === "image/jpg" || mimeType === "image/pjpeg") mimeType = "image/jpeg";
+      if (mimeType === "image/x-png") mimeType = "image/png";
+      if (mimeType === "application/octet-stream") {
+        if (file.originalname?.toLowerCase().endsWith(".pdf") || file.buffer.slice(0, 4).toString() === "%PDF") {
+          mimeType = "application/pdf";
+        } else {
+          mimeType = "image/jpeg";
+        }
+      }
+
       // 1. Call Gemini to extract structured records
       const extraction = await extractPolicyData({
         buffer: file.buffer,
-        mimeType: file.mimetype,
+        mimeType,
         source,
       });
 
