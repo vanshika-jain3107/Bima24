@@ -12,6 +12,7 @@ import {
 import { useRouter } from "expo-router";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import {
   useAudioRecorder,
@@ -27,6 +28,8 @@ import { flushOutbox } from "../../src/lib/sync";
 import { generateUUID } from "../../src/lib/uuid";
 import { policyInputSchema } from "../../src/lib/schemas/policy";
 import { apiFetch, ApiError } from "../../src/lib/api";
+import { supabase } from "../../src/lib/supabase";
+import { env } from "../../src/config/env";
 import { ExtractedRecord } from "../../src/lib/schemas/extract";
 import { AuditIssue } from "../../src/lib/schemas/audit";
 import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore";
@@ -88,37 +91,44 @@ export default function AddPolicyScreen() {
         finalUri = manipulated.uri;
       }
 
-      let uploadUri = finalUri;
-      if (
-        Platform.OS === "android" &&
-        !uploadUri.startsWith("file://") &&
-        !uploadUri.startsWith("content://")
-      ) {
-        uploadUri = `file://${uploadUri}`;
-      } else if (Platform.OS === "ios") {
-        uploadUri = uploadUri.replace("file://", "");
-      }
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token;
 
-      const formData = new FormData();
-      formData.append("source", source);
-      // @ts-expect-error React Native custom FormData file object
-      formData.append("file", {
-        uri: uploadUri,
-        name: filename,
-        type: mimeType,
+      const apiUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/extract`;
+      log.info(`Uploading ${filename} (${source}) to ${apiUrl}...`);
+
+      const uploadResult = await FileSystem.uploadAsync(apiUrl, finalUri, {
+        httpMethod: "POST",
+        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+        fieldName: "file",
+        mimeType: mimeType,
+        parameters: {
+          source: source,
+        },
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
 
-      log.info(`Uploading ${filename} (${source}) for extraction...`);
+      if (uploadResult.status < 200 || uploadResult.status >= 300) {
+        let errMessage = `Extraction failed with status ${uploadResult.status}`;
+        try {
+          const parsed = JSON.parse(uploadResult.body);
+          if (parsed?.error?.message) {
+            errMessage = parsed.error.message;
+          }
+        } catch {
+          // ignore json parse error
+        }
+        throw new Error(errMessage);
+      }
 
-      const res = await apiFetch<{
+      const res = JSON.parse(uploadResult.body) as {
         records: ExtractedRecord[];
         transcript?: string | null;
         audits: AuditIssue[][];
-      }>("/api/extract", {
-        method: "POST",
-        body: formData,
-        timeoutMs: 60000, // 60s timeout for OCR/voice extraction
-      });
+      };
 
       if (res.records && res.records.length > 0) {
         setReviewItemsFromExtraction(
