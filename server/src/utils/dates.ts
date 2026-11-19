@@ -33,3 +33,9 @@ export function calculateExpectedRenewal(startDateStr: string, years: number): s
   const minusOneDay = subDays(added, 1);
   return format(minusOneDay, "yyyy-MM-dd");
 }
+
+export function formatDisplayDate(isoDate: string): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "";
+  const [y, m, d] = isoDate.split("-");
+  return `${d}-${m}-${y}`;
+}

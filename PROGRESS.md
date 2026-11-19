@@ -1,13 +1,14 @@
 # PROGRESS
 
-## Current slice: 6 — Daily Cron + WhatsApp .xlsx (ready to start)
+## Status: All 6 Vertical Slices Complete ✅
 
 ## Done
 - Slice 1 ✅ (commit c42f3e7, tag `slice-1`) — Foundation + Manual CRUD (login, 3-button Home, manual add form, list/search/edit, SQLite outbox, Supabase schema with RLS, Express API with auth & cron)
 - Slice 2 ✅ (commit 6a3480c, tag `slice-2`) — AI Data Auditor Engine (pure validation functions, 24 unit tests, plate/phone/date/duplicate rules, `POST /api/audit`, `AuditBanner`, `Review` screen with "Apply suggestion")
 - Slice 3 ✅ (commit 823e132, tag `slice-3`) — PDF & Notebook Photo Extraction (`POST /api/extract` with @google/genai structured outputs, retry on validation error, MIME & size filters, mobile capture with `expo-document-picker` & `expo-image-picker`, client-side image compression with `expo-image-manipulator`, seamless transition into `ReviewScreen`)
 - Slice 4 ✅ (commit c1db6c6, tag `slice-4`) — Voice-to-Record (voice recording with `expo-audio`, 30-second hard-stop timer, Hindi/Hinglish speech transcription and number extraction via Gemini `VOICE_PROMPT`, spoken read-back using `expo-speech` with letter-by-letter plate pronunciation and quick confirmation)
-- Slice 5 ✅ (tag `slice-5`) — Local 24h Spoken Alarm (notification channels & scheduling at 09:00 IST the day before expiry with `expo-notifications`, trilingual spoken renewals readout with character-by-character plate spelling with `expo-speech`, notification response deep linking, 1-hour snooze loop, Hindi voice installation guidance, and OEM battery optimization guidance with `expo-intent-launcher`)
+- Slice 5 ✅ (commit 2314abb, tag `slice-5`) — Local 24h Spoken Alarm (notification channels & scheduling at 09:00 IST the day before expiry with `expo-notifications`, trilingual spoken renewals readout with character-by-character plate spelling with `expo-speech`, notification response deep linking, 1-hour snooze loop, Hindi voice installation guidance, and OEM battery optimization guidance with `expo-intent-launcher`)
+- Slice 6 ✅ (tag `slice-6`) — Daily Cron + WhatsApp .xlsx (`server/src/services/excel.ts` formatted workbook with UTF-8 Hindi client names & frozen headers, `server/src/services/whatsapp.ts` Meta Cloud API media upload and document template message dispatch with Indian phone sanitizer, idempotent runner `server/src/jobs/dailyReport.ts` using `report_log`, wired to `node-cron` at 09:00 IST & external trigger `POST /internal/cron/daily-report` with constant-time secret check, 34 passing tests)
 
 ## Decisions (do not revisit)
 - Project name: Bima24 (locked)
@@ -25,17 +26,14 @@
 ## Approved extra packages
 - (none)
 
-## Known issues / TODO
-- Connect real Supabase project credentials in `server/.env` and `mobile/.env`
-- Provide `GEMINI_API_KEY` in `server/.env` for live production extraction
-- Provide `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_NAME` in `server/.env` for live WhatsApp deliveries
+## Deployment Checklist / Environment Setup
+1. Supabase: run `supabase/migrations/0001_init.sql` on live Supabase project, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `server/.env` and `EXPO_PUBLIC_SUPABASE_URL` in `mobile/.env`.
+2. Gemini AI: provide `GEMINI_API_KEY` in `server/.env` (Billing recommended for client DPDP Act compliance).
+3. WhatsApp Cloud API: configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and pre-approved `WHATSAPP_TEMPLATE_NAME` with document header in `server/.env`.
+4. External Cron: configure cron-job.org or GitHub Actions to send daily `POST /internal/cron/daily-report` with `x-cron-secret` header at 09:00 IST.
+5. Android APK: run `eas build --platform android --profile production` or local build `npx expo run:android --variant release`.
 
-## Environment
-- Local dev: Windows (Node.js v22.16.0, npm 11.4.1)
-- Server: Express (port 8080)
-- Mobile: Expo SDK 58 (Android package: `com.bima24.app`)
-
-## Next 3 steps (Slice 6)
-1. Build formatted `.xlsx` generator (`server/src/services/excel.ts`) with `exceljs` (UTF-8 Hindi client names, sorted by name, auto-fit column widths, frozen headers)
-2. Implement WhatsApp Cloud API client (`server/src/services/whatsapp.ts`) for media upload and template document dispatch
-3. Implement idempotent daily report runner (`server/src/jobs/dailyReport.ts`) with `report_log` check and wire to `node-cron` & `POST /internal/cron/daily-report`
+## Test Summary
+- `server/`: 34 unit & integration tests passing (`npm test`).
+- `server/`: TypeScript strict typecheck passing with 0 errors (`npm run typecheck`).
+- `mobile/`: TypeScript strict typecheck passing with 0 errors (`npx tsc --noEmit`).

@@ -17,6 +17,10 @@ describe("Server Core Routes", () => {
   });
 
   it("POST /internal/cron/daily-report accepts valid secret", async () => {
+    vi.spyOn(supabaseAdmin, "from").mockReturnValue({
+      select: vi.fn().mockResolvedValue({ data: [], error: null }),
+    } as any);
+
     const res = await request(app)
       .post("/internal/cron/daily-report")
       .set("x-cron-secret", process.env.CRON_SECRET || "test-cron-secret");

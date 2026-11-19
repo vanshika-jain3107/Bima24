@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import crypto from "crypto";
 import { env } from "../config/env.js";
 import { logger } from "../utils/logger.js";
+import { runDailyReport } from "../jobs/dailyReport.js";
 
 export const cronRouter = Router();
 
@@ -30,13 +31,23 @@ cronRouter.post("/daily-report", async (req: Request, res: Response) => {
 
   logger.info("Internal cron endpoint triggered: daily-report");
 
-  // Daily report logic will be executed here (completed in Slice 6)
-  return res.json({
-    status: "ok",
-    message: "Cron trigger received and verified",
-    processed: 0,
-    sent: 0,
-    skipped: 0,
-    failed: 0,
-  });
+  try {
+    const targetDate = typeof req.body?.targetDate === "string" ? req.body.targetDate : undefined;
+    const summary = await runDailyReport(targetDate);
+
+    return res.json({
+      status: "ok",
+      message: "Daily report completed successfully",
+      ...summary,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to run daily report";
+    logger.error({ err }, "Cron daily report failed with error");
+    return res.status(500).json({
+      error: {
+        code: "CRON_EXECUTION_FAILED",
+        message,
+      },
+    });
+  }
 });
