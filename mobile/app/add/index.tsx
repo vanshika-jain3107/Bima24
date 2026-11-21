@@ -353,7 +353,7 @@ export default function AddPolicyScreen() {
     }
   };
 
-  const pickGallery = async () => {
+  const pickGallery = async (source: "photo" | "notebook" = "photo") => {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -368,19 +368,130 @@ export default function AddPolicyScreen() {
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
-        const filename = asset.fileName || "gallery.jpg";
+        const filename =
+          asset.fileName || (source === "notebook" ? "notebook.jpg" : "gallery.jpg");
         let mime = asset.mimeType || "image/jpeg";
         if (mime === "image/jpg") mime = "image/jpeg";
         await handleUploadAndExtract(
           asset.uri,
           mime,
           filename,
-          "photo"
+          source
         );
       }
     } catch (err) {
       log.error("Gallery pick error", err);
+      Alert.alert(
+        "Gallery Error",
+        err instanceof Error ? err.message : String(err),
+        [{ text: t.ok }]
+      );
     }
+  };
+
+  const handleNotebookChoice = () => {
+    Alert.alert(
+      "📓 " + t.btnNotebookPhoto,
+      lang === "hi"
+        ? "रजिस्टर पेज की फोटो कैसे लेना चाहते हैं?"
+        : lang === "hinglish"
+        ? "Register page ki photo kaise lena chahte hain?"
+        : "How do you want to select the notebook page?",
+      [
+        {
+          text:
+            lang === "hi"
+              ? "📷 कैमरा से खींचें"
+              : lang === "hinglish"
+              ? "📷 Camera se Click Karein"
+              : "📷 Take Photo",
+          onPress: () => takePhoto("notebook"),
+        },
+        {
+          text:
+            lang === "hi"
+              ? "🖼️ गैलरी से चुनें"
+              : lang === "hinglish"
+              ? "🖼️ Gallery se Select Karein"
+              : "🖼️ Choose from Gallery",
+          onPress: () => pickGallery("notebook"),
+        },
+        {
+          text: t.cancel,
+          style: "cancel",
+        },
+      ]
+    );
+  };
+
+  const handlePolicyPhotoChoice = () => {
+    Alert.alert(
+      "📷 " + t.btnCameraPhoto,
+      lang === "hi"
+        ? "पॉलिसी की फोटो कैसे जोड़ना चाहते हैं?"
+        : lang === "hinglish"
+        ? "Policy ki photo kaise jodna chahte hain?"
+        : "How do you want to select the policy photo?",
+      [
+        {
+          text:
+            lang === "hi"
+              ? "📷 कैमरा से खींचें"
+              : lang === "hinglish"
+              ? "📷 Camera se Click Karein"
+              : "📷 Take Photo",
+          onPress: () => takePhoto("photo"),
+        },
+        {
+          text:
+            lang === "hi"
+              ? "🖼️ गैलरी से चुनें"
+              : lang === "hinglish"
+              ? "🖼️ Gallery se Select Karein"
+              : "🖼️ Choose from Gallery",
+          onPress: () => pickGallery("photo"),
+        },
+        {
+          text: t.cancel,
+          style: "cancel",
+        },
+      ]
+    );
+  };
+
+  const handleGalleryChoice = () => {
+    Alert.alert(
+      "🖼️ Gallery Photo",
+      lang === "hi"
+        ? "गैलरी से क्या चुनना चाहते हैं?"
+        : lang === "hinglish"
+        ? "Gallery se kya select karna chahte hain?"
+        : "What are you uploading from Gallery?",
+      [
+        {
+          text:
+            lang === "hi"
+              ? "📓 हाथ से लिखा रजिस्टर"
+              : lang === "hinglish"
+              ? "📓 Notebook / Register Page"
+              : "📓 Notebook Register Page",
+          onPress: () => pickGallery("notebook"),
+        },
+        {
+          text:
+            lang === "hi"
+              ? "📄 प्रिंटेड पॉलिसी फोटो"
+              : lang === "hinglish"
+              ? "📄 Printed Policy Photo"
+              : "📄 Single Policy Photo",
+          onPress: () => pickGallery("photo"),
+        },
+        {
+          text: t.cancel,
+          style: "cancel",
+        },
+      ]
+    );
   };
 
   const handleManualSave = async () => {
@@ -500,30 +611,34 @@ export default function AddPolicyScreen() {
             onPress={pickDocument}
           />
 
-          {/* Option 3: Camera Photo of Policy */}
+          {/* Option 3: Camera / Gallery Photo of Policy */}
           <BigButton
             title={t.btnCameraPhoto}
-            subtitle="Printed policy schedule photo"
+            subtitle={lang === "hi" ? "कैमरा या गैलरी से फोटो जोड़ें" : "Camera ya Gallery se photo jodein"}
             icon="📷"
             variant="primary"
-            onPress={() => takePhoto("photo")}
+            onPress={handlePolicyPhotoChoice}
           />
 
-          {/* Option 4: Handwritten Notebook Photo */}
+          {/* Option 4: Handwritten Notebook (Camera / Gallery) */}
           <BigButton
             title={t.btnNotebookPhoto}
-            subtitle="Extract all rows from notebook register"
+            subtitle={
+              lang === "hi"
+                ? "कैमरा से खींचें या गैलरी से चुनें"
+                : "Camera se click ya Gallery se select karein"
+            }
             icon="📓"
             variant="secondary"
-            onPress={() => takePhoto("notebook")}
+            onPress={handleNotebookChoice}
           />
 
           {/* Option 5: Gallery Photo */}
           <BigButton
             title="🖼️ Gallery Photo"
-            subtitle="Pick existing photo from phone"
+            subtitle={lang === "hi" ? "गैलरी से कोई भी फोटो चुनें" : "Pick any photo from phone gallery"}
             variant="outline"
-            onPress={pickGallery}
+            onPress={handleGalleryChoice}
           />
 
           <View style={styles.dividerRow}>
