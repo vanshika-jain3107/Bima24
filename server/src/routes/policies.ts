@@ -5,7 +5,7 @@ import { supabaseAdmin } from "../services/supabase.js";
 import { policyInputSchema, Policy } from "../schemas/policy.js";
 import { normalizePlate, normalizePhone, normalizeName } from "../utils/normalize.js";
 import { getTodayIST, getTomorrowIST } from "../utils/dates.js";
-import { addDays, format } from "date-fns";
+import { addDays, format, subDays, addYears } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { IST_TIMEZONE } from "../utils/dates.js";
 import { AppError } from "../middleware/errors.js";
@@ -288,9 +288,11 @@ policiesRouter.post("/batch", requireAuth, async (req: Request, res: Response, n
     }
 
     const created = (data || []).map(mapPolicyRow);
-    return res.status(201).json({ created });
+    res.status(201).json({ created });
+    return;
   } catch (err) {
     next(err);
+    return;
   }
 });
 
