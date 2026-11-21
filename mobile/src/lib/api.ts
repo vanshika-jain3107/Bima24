@@ -70,6 +70,7 @@ export async function apiFetch<T>(
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
+      log.info(`[apiFetch] ${fetchOpts.method || "GET"} ${url}`);
       const response = await fetch(url, {
         ...fetchOpts,
         headers,
@@ -115,6 +116,8 @@ export async function apiFetch<T>(
       return (await response.text()) as unknown as T;
     } catch (err: unknown) {
       clearTimeout(timeoutId);
+
+      log.error(`[apiFetch] Request to ${url} failed:`, err);
 
       if (err instanceof ApiError) {
         throw err;

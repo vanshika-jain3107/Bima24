@@ -36,7 +36,29 @@ import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore";
 import { log } from "../../src/lib/logger";
 
 async function readUriAsBase64(uri: string, filename?: string): Promise<string> {
-  // 1. Direct read (works for content:// URIs and files in cacheDirectory)
+  // 1. If it's a content:// URI from Android SAF, copy to sandbox cacheDirectory first
+  if (uri.startsWith("content://")) {
+    try {
+      const ext = filename?.includes(".") ? filename.split(".").pop() : "bin";
+      const tempTarget = `${FileSystem.cacheDirectory}picked_${Date.now()}.${ext}`;
+      await FileSystem.copyAsync({
+        from: uri,
+        to: tempTarget,
+      });
+      const b64 = await FileSystem.readAsStringAsync(tempTarget, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      FileSystem.deleteAsync(tempTarget, { idempotent: true }).catch(() => {});
+      return b64;
+    } catch (copyErr) {
+      log.warn("Sandbox copy for content URI failed, trying direct read", {
+        error: String(copyErr),
+        uri,
+      });
+    }
+  }
+
+  // 2. Direct read (for file:// URIs in cacheDirectory or standard files)
   try {
     return await FileSystem.readAsStringAsync(uri, {
       encoding: FileSystem.EncodingType.Base64,
@@ -48,7 +70,7 @@ async function readUriAsBase64(uri: string, filename?: string): Promise<string> 
     });
   }
 
-  // 2. Try copying into FileSystem.cacheDirectory (sandbox root) and reading from there
+  // 3. Fallback: try copy to sandbox
   try {
     const ext = filename?.includes(".") ? filename.split(".").pop() : "bin";
     const tempTarget = `${FileSystem.cacheDirectory}picked_${Date.now()}.${ext}`;
@@ -65,7 +87,7 @@ async function readUriAsBase64(uri: string, filename?: string): Promise<string> 
     log.warn("Sandbox copy failed", { error: String(copyErr), uri });
   }
 
-  // 3. Fallback: try blob reader
+  // 4. Fallback: blob reader
   try {
     const res = await fetch(uri);
     const blob = await res.blob();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const DEFAULT_API_URL = "https://axis-subjects-measured-brothers.trycloudflare.com";
+const CURRENT_ACTIVE_TUNNEL = "https://need-adapter-canyon-glenn.trycloudflare.com";
 
 const mobileEnvSchema = z.object({
   EXPO_PUBLIC_SUPABASE_URL: z.string().url().default("https://nrnlmroxedgtmzpyluxu.supabase.co"),
@@ -12,10 +12,15 @@ const mobileEnvSchema = z.object({
 
 function getApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL;
-  if (envUrl && !envUrl.includes("10.0.2.2") && !envUrl.includes("localhost")) {
+  if (
+    envUrl &&
+    !envUrl.includes("axis-subjects-measured-brothers") &&
+    !envUrl.includes("10.0.2.2") &&
+    !envUrl.includes("localhost")
+  ) {
     return envUrl;
   }
-  return DEFAULT_API_URL;
+  return CURRENT_ACTIVE_TUNNEL;
 }
 
 export const env = mobileEnvSchema.parse({
