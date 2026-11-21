@@ -111,12 +111,13 @@ extractRouter.post(
       let mimeType = rawMime;
       if (mimeType === "image/jpg" || mimeType === "image/pjpeg") mimeType = "image/jpeg";
       if (mimeType === "image/x-png") mimeType = "image/png";
-      if (mimeType === "application/octet-stream") {
-        if (filename.toLowerCase().endsWith(".pdf") || buffer.slice(0, 4).toString() === "%PDF") {
-          mimeType = "application/pdf";
-        } else {
-          mimeType = "image/jpeg";
-        }
+      if (
+        filename.toLowerCase().endsWith(".pdf") ||
+        (buffer.length >= 4 && buffer.slice(0, 4).toString() === "%PDF")
+      ) {
+        mimeType = "application/pdf";
+      } else if (mimeType === "application/octet-stream") {
+        mimeType = "image/jpeg";
       }
 
       // 1. Call Gemini to extract structured records

@@ -17,7 +17,7 @@ const app = express();
 
 app.use(helmet());
 app.use(cors()); // In native app clients CORS header is ignored, but allowed for local testing
-app.use(express.json({ limit: `${env.MAX_UPLOAD_MB}mb` }));
+app.use(express.json({ limit: "25mb" }));
 app.use(generalLimiter);
 
 // Health check

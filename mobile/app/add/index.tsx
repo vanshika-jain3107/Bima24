@@ -35,24 +35,52 @@ import { AuditIssue } from "../../src/lib/schemas/audit";
 import { setReviewItemsFromExtraction } from "../../src/lib/reviewStore";
 import { log } from "../../src/lib/logger";
 
-async function readUriAsBase64(uri: string): Promise<string> {
+async function readUriAsBase64(uri: string, filename?: string): Promise<string> {
+  // 1. Direct read (works for content:// URIs and files in cacheDirectory)
   try {
     return await FileSystem.readAsStringAsync(uri, {
       encoding: FileSystem.EncodingType.Base64,
     });
-  } catch {
-    // Robust fallback using native fetch blob + FileReader for DocumentPicker/external cache URIs
+  } catch (fsErr) {
+    log.warn("Direct FileSystem.readAsStringAsync failed, trying sandbox copy", {
+      error: String(fsErr),
+      uri,
+    });
+  }
+
+  // 2. Try copying into FileSystem.cacheDirectory (sandbox root) and reading from there
+  try {
+    const ext = filename?.includes(".") ? filename.split(".").pop() : "bin";
+    const tempTarget = `${FileSystem.cacheDirectory}picked_${Date.now()}.${ext}`;
+    await FileSystem.copyAsync({
+      from: uri,
+      to: tempTarget,
+    });
+    const b64 = await FileSystem.readAsStringAsync(tempTarget, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    FileSystem.deleteAsync(tempTarget, { idempotent: true }).catch(() => {});
+    return b64;
+  } catch (copyErr) {
+    log.warn("Sandbox copy failed", { error: String(copyErr), uri });
+  }
+
+  // 3. Fallback: try blob reader
+  try {
     const res = await fetch(uri);
     const blob = await res.blob();
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
         const str = reader.result as string;
         resolve(str.includes(",") ? str.split(",")[1] : str);
       };
-      reader.onerror = () => reject(new Error("Could not read document data"));
+      reader.onerror = () => reject(new Error("FileReader could not decode file"));
       reader.readAsDataURL(blob);
     });
+  } catch (err) {
+    log.error("All base64 read attempts failed", { error: String(err), uri });
+    throw new Error("Could not read document. Please select a different file or check permissions.");
   }
 }
 
@@ -124,7 +152,7 @@ export default function AddPolicyScreen() {
         }
       }
 
-      const fileBase64 = await readUriAsBase64(finalUri);
+      const fileBase64 = await readUriAsBase64(finalUri, filename);
 
       log.info(`Sending ${filename} (${source}, mime=${uploadMimeType}) for extraction...`);
 
@@ -173,7 +201,12 @@ export default function AddPolicyScreen() {
         // ignore draft save error
       }
 
-      const msg = err instanceof ApiError ? err.message : t.extractFailed;
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+          ? err.message
+          : t.extractFailed;
       Alert.alert("⚠️ " + t.extractFailed, msg, [{ text: t.ok }]);
     } finally {
       setExtracting(false);
@@ -244,7 +277,7 @@ export default function AddPolicyScreen() {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ["application/pdf", "image/*"],
-        copyToCacheDirectory: true,
+        copyToCacheDirectory: false,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
@@ -260,6 +293,11 @@ export default function AddPolicyScreen() {
       }
     } catch (err) {
       log.error("Document picker error", err);
+      Alert.alert(
+        "दस्तावेज़ त्रुटि / Document Error",
+        err instanceof Error ? err.message : String(err),
+        [{ text: t.ok }]
+      );
     }
   };
 
