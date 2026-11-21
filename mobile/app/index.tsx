@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from "react-native";
 import { useRouter } from "expo-router";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../src/i18n/index";
 import { BigButton } from "../src/components/BigButton";
 import { LangToggle } from "../src/components/LangToggle";
 import { getPendingOutbox } from "../src/db/index";
 import { flushOutbox } from "../src/lib/sync";
+import { apiFetch } from "../src/lib/api";
+import { Policy } from "../src/lib/schemas/policy";
 
 export default function HomeScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const [pendingCount, setPendingCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -22,6 +25,16 @@ export default function HomeScreen() {
     }
   };
 
+  const { data: policiesData, refetch: refetchPolicies } = useQuery<{ items: Policy[] }>({
+    queryKey: ["all-policies-count"],
+    queryFn: async () => {
+      return apiFetch<{ items: Policy[] }>("/api/policies?limit=100");
+    },
+    staleTime: 1000 * 30,
+  });
+
+  const totalCount = policiesData?.items?.length;
+
   useEffect(() => {
     checkSyncStatus();
   }, []);
@@ -30,6 +43,7 @@ export default function HomeScreen() {
     setRefreshing(true);
     await flushOutbox();
     await checkSyncStatus();
+    await refetchPolicies();
     setRefreshing(false);
   };
 
@@ -43,7 +57,7 @@ export default function HomeScreen() {
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
 
-      {/* Exactly 3 Big Buttons */}
+      {/* Senior Action Buttons */}
       <View style={styles.actionsContainer}>
         {/* Button 1: Add Policy */}
         <BigButton
@@ -53,7 +67,28 @@ export default function HomeScreen() {
           onPress={() => router.push("/add")}
         />
 
-        {/* Button 2: Due Tomorrow / This Week */}
+        {/* Button 2: All Policies (Requested by User) */}
+        <BigButton
+          title={t.btnAllPolicies}
+          subtitle={
+            totalCount !== undefined
+              ? lang === "hi"
+                ? `कुल ${totalCount} पॉलिसियां देखें`
+                : lang === "hinglish"
+                ? `Total ${totalCount} policies dekhein`
+                : `View all ${totalCount} policies`
+              : lang === "hi"
+              ? "सभी दर्ज पॉलिसियां देखें"
+              : lang === "hinglish"
+              ? "Dekhein saari jodi hui policies"
+              : "View all added policies"
+          }
+          icon="📋"
+          variant="secondary"
+          onPress={() => router.push({ pathname: "/search", params: { filter: "all" } })}
+        />
+
+        {/* Button 3: Due Tomorrow / This Week */}
         <BigButton
           title={t.btnDueTomorrow}
           icon="⏰"
@@ -61,11 +96,11 @@ export default function HomeScreen() {
           onPress={() => router.push("/due")}
         />
 
-        {/* Button 3: Search & Export */}
+        {/* Button 4: Search & Export */}
         <BigButton
           title={t.btnSearchExport}
           icon="🔍"
-          variant="secondary"
+          variant="outline"
           onPress={() => router.push("/search")}
         />
       </View>
@@ -104,10 +139,10 @@ const styles = StyleSheet.create({
   topBanner: {
     alignItems: "center",
     marginTop: 10,
-    marginBottom: 24,
+    marginBottom: 16,
   },
   appTitle: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: "900",
     color: "#1D4ED8",
     letterSpacing: 0.5,
@@ -116,15 +151,13 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: "#64748B",
     marginTop: 4,
-    fontWeight: "600",
+    fontWeight: "500",
   },
   actionsContainer: {
-    flex: 1,
-    justifyContent: "center",
-    gap: 12,
+    marginVertical: 10,
   },
   footer: {
-    marginTop: 32,
+    marginTop: 20,
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: "#E2E8F0",
@@ -142,17 +175,17 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   syncDotOk: {
-    backgroundColor: "#16A34A",
+    backgroundColor: "#10B981",
   },
   syncDotPending: {
-    backgroundColor: "#EAB308",
+    backgroundColor: "#F59E0B",
   },
   syncText: {
     fontSize: 16,
-    fontWeight: "600",
     color: "#475569",
+    fontWeight: "600",
   },
   langWrapper: {
-    marginBottom: 8,
+    alignItems: "center",
   },
 });

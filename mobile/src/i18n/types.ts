@@ -5,6 +5,7 @@ export interface Translations {
   tagline: string;
   // Home
   btnAddPolicy: string;
+  btnAllPolicies: string;
   btnDueTomorrow: string;
   btnSearchExport: string;
   // Sync
@@ -81,6 +82,8 @@ export interface Translations {
   editPolicy: string;
   markRenewed: string;
   callClient: string;
+  whatsappClient: string;
+  totalPolicies: string;
   exportToExcel: string;
   exporting: string;
   exportSuccess: string;

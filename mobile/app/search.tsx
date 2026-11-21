@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   RefreshControl,
   Alert,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -22,20 +22,30 @@ import { supabase } from "../src/lib/supabase";
 import { env } from "../src/config/env";
 
 export default function SearchScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
+  const params = useLocalSearchParams<{ filter?: string; q?: string }>();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("active");
+  const [searchQuery, setSearchQuery] = useState(params.q || "");
+  // Default to "" (all policies) so users immediately see all added policies
+  const [statusFilter, setStatusFilter] = useState<string>(
+    params.filter === "active" ? "active" : params.filter === "renewed" ? "renewed" : ""
+  );
   const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    if (params.filter) {
+      setStatusFilter(params.filter === "all" ? "" : params.filter);
+    }
+  }, [params.filter]);
 
   const { data, isLoading, error, refetch, isRefetching } = useQuery<{ items: Policy[] }>({
     queryKey: ["policies", searchQuery, statusFilter],
     queryFn: async () => {
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.append("q", searchQuery.trim());
-      if (statusFilter) params.append("status", statusFilter);
-      return apiFetch<{ items: Policy[] }>(`/api/policies?${params.toString()}`);
+      const qParams = new URLSearchParams();
+      if (searchQuery.trim()) qParams.append("q", searchQuery.trim());
+      if (statusFilter) qParams.append("status", statusFilter);
+      return apiFetch<{ items: Policy[] }>(`/api/policies?${qParams.toString()}`);
     },
   });
 
@@ -43,6 +53,28 @@ export default function SearchScreen() {
     if (phone) {
       Linking.openURL(`tel:${phone}`);
     }
+  };
+
+  const handleWhatsApp = (
+    phone: string | null,
+    clientName: string,
+    vehicleNumber?: string | null,
+    renewalDate?: string
+  ) => {
+    if (!phone) return;
+    const cleanPhone = phone.replace(/\D/g, "");
+    const phoneWithCountry = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const vehicleText = vehicleNumber ? ` (${vehicleNumber})` : "";
+    const dateText = renewalDate ? ` ki renewal date ${renewalDate} hai.` : " renewal par hai.";
+    const message =
+      lang === "hi"
+        ? `नमस्ते ${clientName} जी, आपकी बीमा पॉलिसी${vehicleText}${renewalDate ? ` का नवीनीकरण ${renewalDate} को देय है।` : " का नवीनीकरण देय है।"}\n- Bima24`
+        : `Namaste ${clientName} ji, aapki insurance policy${vehicleText}${dateText}\n- Bima24`;
+
+    const encoded = encodeURIComponent(message);
+    Linking.openURL(`whatsapp://send?phone=${phoneWithCountry}&text=${encoded}`).catch(() => {
+      Linking.openURL(`https://wa.me/${phoneWithCountry}?text=${encoded}`);
+    });
   };
 
   const handleExport = async () => {
@@ -58,11 +90,11 @@ export default function SearchScreen() {
       } = await supabase.auth.getSession();
       const token = session?.access_token;
 
-      const params = new URLSearchParams();
-      if (searchQuery.trim()) params.append("q", searchQuery.trim());
-      if (statusFilter) params.append("status", statusFilter);
+      const qParams = new URLSearchParams();
+      if (searchQuery.trim()) qParams.append("q", searchQuery.trim());
+      if (statusFilter) qParams.append("status", statusFilter);
 
-      const downloadUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/export.xlsx?${params.toString()}`;
+      const downloadUrl = `${env.EXPO_PUBLIC_API_BASE_URL.replace(/\/$/, "")}/api/export.xlsx?${qParams.toString()}`;
       const targetUri = `${FileSystem.cacheDirectory || ""}Bima24_Policies_${Date.now()}.xlsx`;
 
       const downloadResult = await FileSystem.downloadAsync(downloadUrl, targetUri, {
@@ -106,9 +138,9 @@ export default function SearchScreen() {
         {/* Filter Pills */}
         <View style={styles.filtersRow}>
           {[
+            { id: "", label: t.filterAll },
             { id: "active", label: t.filterActive },
             { id: "renewed", label: t.filterRenewed },
-            { id: "", label: t.filterAll },
           ].map((f) => {
             const active = statusFilter === f.id;
             return (
@@ -125,8 +157,11 @@ export default function SearchScreen() {
           })}
         </View>
 
-        {/* Export & Share Button */}
-        <View style={styles.actionRow}>
+        {/* Results Count & Export Button */}
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryText}>
+            📋 {t.totalPolicies}: <Text style={styles.summaryCount}>{policies.length}</Text>
+          </Text>
           <TouchableOpacity
             style={styles.exportButton}
             onPress={handleExport}
@@ -170,8 +205,30 @@ export default function SearchScreen() {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>🔍</Text>
-              <Text style={styles.emptyText}>{t.noPoliciesFound}</Text>
+              <Text style={styles.emptyIcon}>📋</Text>
+              <Text style={styles.emptyTitle}>
+                {searchQuery
+                  ? t.noPoliciesFound
+                  : lang === "hi"
+                  ? "अभी कोई पॉलिसी नहीं जोड़ी गई है"
+                  : "Abhi koi policy nahi jodi gayi"}
+              </Text>
+              <Text style={styles.emptySubtitle}>
+                {searchQuery
+                  ? lang === "hi"
+                    ? "कृपया गाड़ी नंबर या नाम बदलकर खोजें"
+                    : "Doosre vehicle number ya naam se search karein"
+                  : lang === "hi"
+                  ? "अपनी पहली पॉलिसी जोड़ने के लिए नीचे बटन दबाएं"
+                  : "Nayi policy jodne ke liye neeche button dabayein"}
+              </Text>
+              <TouchableOpacity
+                style={styles.emptyAddButton}
+                onPress={() => router.push("/add")}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.emptyAddButtonText}>➕ {t.btnAddPolicy}</Text>
+              </TouchableOpacity>
             </View>
           }
           renderItem={({ item }) => (
@@ -198,15 +255,33 @@ export default function SearchScreen() {
                   📅 {t.renewalDateLabel.split(" ")[0]}: {item.renewalDate}
                 </Text>
 
-                {item.clientPhone ? (
-                  <TouchableOpacity
-                    onPress={() => handleCall(item.clientPhone)}
-                    style={styles.callButton}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.callButtonText}>📞 {t.callClient}</Text>
-                  </TouchableOpacity>
-                ) : null}
+                <View style={styles.actionButtonsRow}>
+                  {item.clientPhone ? (
+                    <>
+                      <TouchableOpacity
+                        onPress={() =>
+                          handleWhatsApp(
+                            item.clientPhone,
+                            item.clientName,
+                            item.vehicleNumber,
+                            item.renewalDate
+                          )
+                        }
+                        style={styles.whatsappButton}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.whatsappButtonText}>💬 {t.whatsappClient}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleCall(item.clientPhone)}
+                        style={styles.callButton}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.callButtonText}>📞 {t.callClient}</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : null}
+                </View>
               </View>
             </TouchableOpacity>
           )}
@@ -231,7 +306,7 @@ const styles = StyleSheet.create({
   },
   filtersRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 8,
     marginTop: 8,
   },
   filterPill: {
@@ -255,21 +330,37 @@ const styles = StyleSheet.create({
   filterTextActive: {
     color: "#FFFFFF",
   },
-  actionRow: {
-    marginTop: 10,
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+  },
+  summaryText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#334155",
+  },
+  summaryCount: {
+    color: "#1D4ED8",
+    fontWeight: "900",
+    fontSize: 18,
   },
   exportButton: {
     backgroundColor: "#059669",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 50,
+    minHeight: 40,
   },
   exportButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "800",
   },
   listContent: {
@@ -299,6 +390,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     color: "#0F172A",
     flex: 1,
+    marginRight: 8,
   },
   vehicleBadge: {
     backgroundColor: "#EFF6FF",
@@ -309,7 +401,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   vehicleText: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "800",
     color: "#1D4ED8",
   },
@@ -320,9 +412,8 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   cardBottom: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    flexDirection: "column",
+    gap: 10,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#F1F5F9",
@@ -332,15 +423,35 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#1E293B",
   },
+  actionButtonsRow: {
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "flex-end",
+  },
+  whatsappButton: {
+    backgroundColor: "#25D366",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  whatsappButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "800",
+  },
   callButton: {
     backgroundColor: "#047857",
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   callButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "800",
   },
   centerContainer: {
@@ -374,16 +485,36 @@ const styles = StyleSheet.create({
   },
   emptyContainer: {
     alignItems: "center",
-    paddingTop: 80,
+    paddingTop: 60,
+    paddingHorizontal: 20,
   },
   emptyIcon: {
     fontSize: 54,
     marginBottom: 12,
   },
-  emptyText: {
+  emptyTitle: {
     fontSize: 20,
-    color: "#64748B",
-    fontWeight: "700",
+    color: "#1E293B",
+    fontWeight: "800",
     textAlign: "center",
+  },
+  emptySubtitle: {
+    fontSize: 16,
+    color: "#64748B",
+    marginTop: 6,
+    textAlign: "center",
+    lineHeight: 22,
+  },
+  emptyAddButton: {
+    marginTop: 20,
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 14,
+  },
+  emptyAddButtonText: {
+    color: "#FFFFFF",
+    fontSize: 18,
+    fontWeight: "800",
   },
 });

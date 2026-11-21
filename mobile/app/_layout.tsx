@@ -107,7 +107,7 @@ export default function RootLayout() {
               <Stack.Screen name="login" options={{ title: "Bima24 — Login", headerShown: false }} />
               <Stack.Screen name="add/index" options={{ title: "Add Policy / पॉलिसी जोड़ें" }} />
               <Stack.Screen name="add/review" options={{ title: "Review / समीक्षा" }} />
-              <Stack.Screen name="search" options={{ title: "Search Policies / खोजें" }} />
+              <Stack.Screen name="search" options={{ title: "All Policies / सारी पॉलिसियां" }} />
               <Stack.Screen name="due" options={{ title: "Due Renewals / रिन्यूअल" }} />
               <Stack.Screen name="battery-guide" options={{ title: "Battery & Alarm Settings" }} />
               <Stack.Screen name="policy/[id]" options={{ title: "Policy Details" }} />
