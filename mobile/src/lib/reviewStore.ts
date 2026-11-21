@@ -13,6 +13,29 @@ export interface ReviewItem {
 
 let pendingItems: ReviewItem[] = [];
 
+const NON_MOTOR_KEYWORDS = [
+  "stock",
+  "factory",
+  "machine",
+  "machinery",
+  "shop",
+  "godown",
+  "fire",
+  "health",
+  "life",
+  "plant",
+  "office",
+  "burglary",
+];
+
+function cleanTwFw(text: string | null | undefined): string {
+  if (!text) return "";
+  return text
+    .replace(/\b(tw|fw|two\s*wheeler|four\s*wheeler)\.?\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function setReviewItemsFromExtraction(
   records: ExtractedRecord[],
   audits: AuditIssue[][],
@@ -20,21 +43,46 @@ export function setReviewItemsFromExtraction(
   transcript?: string | null
 ): void {
   pendingItems = records.map((rec, i) => {
+    let cleanClientName = cleanTwFw(rec.clientName);
+    let rawPlate = rec.vehicleNumber ? cleanTwFw(rec.vehicleNumber) : null;
+    let detectedPolicyType = rec.policyType || "Comprehensive";
+
+    // Detect if non-motor keyword was extracted into vehicleNumber
+    if (
+      rawPlate &&
+      NON_MOTOR_KEYWORDS.some((kw) => rawPlate!.toLowerCase().includes(kw))
+    ) {
+      detectedPolicyType = rawPlate;
+      rawPlate = null;
+    }
+
+    // Filter out false REQUIRED_MISSING errors for vehicleNumber if it's a non-motor policy
+    const isNonMotor =
+      !rawPlate ||
+      NON_MOTOR_KEYWORDS.some((kw) => detectedPolicyType.toLowerCase().includes(kw));
+
+    const itemIssues = (audits[i] || []).filter((issue) => {
+      if (isNonMotor && issue.field === "vehicleNumber") {
+        return false;
+      }
+      return true;
+    });
+
     return {
       data: {
         clientId: generateUUID(),
-        clientName: rec.clientName || "",
+        clientName: cleanClientName,
         clientPhone: rec.clientPhone || null,
-        vehicleNumber: rec.vehicleNumber || null,
+        vehicleNumber: rawPlate || null,
         insurerName: rec.insurerName || "",
-        policyType: rec.policyType || "Comprehensive",
+        policyType: detectedPolicyType,
         startDate: rec.startDate || "",
         renewalDate: rec.renewalDate || "",
         referenceName: rec.referenceName || null,
         source,
         notes: null,
       },
-      issues: audits[i] || [],
+      issues: itemIssues,
       rawText: source === "voice" && transcript ? transcript : rec.rawText,
       confidence: rec.confidence,
     };

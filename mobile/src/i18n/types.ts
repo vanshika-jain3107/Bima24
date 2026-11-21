@@ -72,6 +72,15 @@ export interface Translations {
   hasErrors: string;
   duplicateAction: string;
   auditPassed: string;
+  confirmAndNext: string;
+  previousRecord: string;
+  recordProgress: string;
+  sourceLine: string;
+  nonVehiclePolicy: string;
+  policyCategoryLabel: string;
+  viewOneByOne: string;
+  viewAllList: string;
+  deleteRecord: string;
   // Search & List
   searchTitle: string;
   searchPlaceholder: string;

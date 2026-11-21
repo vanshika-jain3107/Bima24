@@ -73,6 +73,19 @@ const NON_MOTOR_TYPES = new Set([
   "travel",
   "personal accident",
   "mediclaim",
+  "stock",
+  "factory",
+  "machine",
+  "machinery",
+  "shop",
+  "godown",
+  "plant",
+  "office",
+  "burglary",
+  "engineering",
+  "wc",
+  "general",
+  "other",
 ]);
 
 export function auditRecord(record: AuditableRecord, ctx?: AuditContext): AuditIssue[] {
@@ -85,7 +98,11 @@ export function auditRecord(record: AuditableRecord, ctx?: AuditContext): AuditI
   const rawStart = record.startDate;
   const rawRenewal = record.renewalDate;
   const policyType = (record.policyType || "").trim().toLowerCase();
-  const isMotor = !NON_MOTOR_TYPES.has(policyType);
+  // It is a motor policy if it's explicitly not in NON_MOTOR_TYPES AND (vehicleNumber is provided OR policyType mentions vehicle)
+  const isExplicitNonMotor =
+    NON_MOTOR_TYPES.has(policyType) ||
+    Array.from(NON_MOTOR_TYPES).some((type) => policyType.includes(type));
+  const isMotor = !isExplicitNonMotor && (Boolean(rawPlate && rawPlate.trim().length > 0) || policyType.includes("motor") || policyType.includes("two") || policyType.includes("four") || policyType.includes("car") || policyType.includes("tp") || policyType.includes("comprehensive"));
 
   // 1. Client Name check
   const normalizedName = rawName ? normalizeName(rawName) : "";
