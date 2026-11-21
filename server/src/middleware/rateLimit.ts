@@ -5,6 +5,7 @@ export const generalLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     error: {
       code: "RATE_LIMITED",
@@ -18,6 +19,7 @@ export const extractLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     error: {
       code: "RATE_LIMITED",

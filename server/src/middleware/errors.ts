@@ -29,12 +29,14 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): void {
-  if (err instanceof AppError) {
-    res.status(err.statusCode).json({
+  // Duck-type check or direct instanceof AppError
+  const maybeAppError = err as { code?: string; statusCode?: number; message?: string; details?: unknown } | undefined;
+  if (err instanceof AppError || (maybeAppError?.statusCode && maybeAppError?.code)) {
+    res.status(maybeAppError?.statusCode || 500).json({
       error: {
-        code: err.code,
-        message: err.message,
-        details: err.details,
+        code: maybeAppError?.code || "APP_ERROR",
+        message: maybeAppError?.message || "An application error occurred",
+        details: maybeAppError?.details,
       },
     });
     return;
@@ -51,12 +53,44 @@ export function errorHandler(
     return;
   }
 
-  logger.error({ err }, "Unhandled server error");
+  // Handle Supabase PostgrestError (codes 23505, 23514, etc.)
+  const postgrestErr = err as { code?: string; message?: string; details?: string; hint?: string } | undefined;
+  if (postgrestErr?.code && typeof postgrestErr.code === "string" && postgrestErr.message) {
+    let statusCode = 400;
+    let code = "DATABASE_CONSTRAINT_ERROR";
+    let message = postgrestErr.message;
+
+    if (postgrestErr.code === "23505") {
+      statusCode = 409;
+      code = "DUPLICATE_RECORD";
+      message = "Policy record already exists in database.";
+    } else if (postgrestErr.code === "23514") {
+      statusCode = 422;
+      code = "INVALID_FIELD_CONSTRAINT";
+      message = postgrestErr.message.includes("policies_dates_chk")
+        ? "Renewal date must be after start date."
+        : postgrestErr.message.includes("policies_phone_chk")
+        ? "Invalid mobile number format."
+        : postgrestErr.message;
+    }
+
+    logger.warn({ postgrestErr, path: _req.path }, "Database error returned to client");
+    res.status(statusCode).json({
+      error: {
+        code,
+        message,
+        details: postgrestErr.details || postgrestErr.hint || undefined,
+      },
+    });
+    return;
+  }
+
+  logger.error({ err, path: _req.path, method: _req.method }, "Unhandled server error");
 
   res.status(500).json({
     error: {
       code: "INTERNAL_SERVER_ERROR",
-      message: "An unexpected error occurred",
+      message: err instanceof Error ? err.message : "An unexpected error occurred",
     },
   });
 }

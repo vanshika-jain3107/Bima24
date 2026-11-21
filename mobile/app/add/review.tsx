@@ -271,6 +271,42 @@ export default function ReviewScreen() {
     try {
       // 1. Add to local SQLite outbox
       for (const item of records) {
+        const now = new Date();
+        const defaultStart = now.toISOString().slice(0, 10);
+        const defaultRenewalDateObj = new Date(now);
+        defaultRenewalDateObj.setFullYear(defaultRenewalDateObj.getFullYear() + 1);
+        defaultRenewalDateObj.setDate(defaultRenewalDateObj.getDate() - 1);
+        const defaultRenewal = defaultRenewalDateObj.toISOString().slice(0, 10);
+
+        let sDate: string =
+          item.data.startDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.startDate)
+            ? item.data.startDate
+            : "";
+        let rDate: string =
+          item.data.renewalDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.renewalDate)
+            ? item.data.renewalDate
+            : "";
+
+        if (rDate && !sDate) {
+          const d = new Date(rDate);
+          d.setFullYear(d.getFullYear() - 1);
+          d.setDate(d.getDate() + 1);
+          sDate = d.toISOString().slice(0, 10);
+        } else if (sDate && !rDate) {
+          const d = new Date(sDate);
+          d.setFullYear(d.getFullYear() + 1);
+          d.setDate(d.getDate() - 1);
+          rDate = d.toISOString().slice(0, 10);
+        } else if (!sDate && !rDate) {
+          sDate = defaultStart;
+          rDate = defaultRenewal;
+        } else if (sDate && rDate && rDate <= sDate) {
+          const d = new Date(rDate);
+          d.setFullYear(d.getFullYear() - 1);
+          d.setDate(d.getDate() + 1);
+          sDate = d.toISOString().slice(0, 10);
+        }
+
         const sanitizedData: PolicyInput = {
           clientId: item.data.clientId || generateUUID(),
           vehicleNumber: item.data.vehicleNumber
@@ -278,14 +314,8 @@ export default function ReviewScreen() {
             : null,
           insurerName: (item.data.insurerName || "General Insurance").trim(),
           policyType: (item.data.policyType || "Comprehensive").trim(),
-          startDate:
-            item.data.startDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.startDate)
-              ? item.data.startDate
-              : new Date().toISOString().slice(0, 10),
-          renewalDate:
-            item.data.renewalDate && /^\d{4}-\d{2}-\d{2}$/.test(item.data.renewalDate)
-              ? item.data.renewalDate
-              : new Date().toISOString().slice(0, 10),
+          startDate: sDate,
+          renewalDate: rDate,
           clientName: (item.data.clientName || "Valued Client").trim(),
           clientPhone:
             item.data.clientPhone &&

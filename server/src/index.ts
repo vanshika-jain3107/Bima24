@@ -15,6 +15,9 @@ import { logger } from "./utils/logger.js";
 
 const app = express();
 
+// Trust reverse proxy (Cloudflare Tunnel / Nginx) so client IP and rate limit work reliably
+app.set("trust proxy", 1);
+
 app.use(helmet());
 app.use(cors()); // In native app clients CORS header is ignored, but allowed for local testing
 app.use(express.json({ limit: "25mb" }));

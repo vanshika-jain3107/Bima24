@@ -188,19 +188,49 @@ policiesRouter.post("/batch", requireAuth, async (req: Request, res: Response, n
 
     const rowsToUpsert = body.records.map((rec, index) => {
       const accepted = (body.acceptedWarnings && body.acceptedWarnings[index]) || [];
+
+      let startDate = rec.startDate;
+      let renewalDate = rec.renewalDate;
+
+      // Ensure renewal_date > start_date strictly holds for PostgreSQL constraint
+      if (startDate && renewalDate) {
+        if (renewalDate <= startDate) {
+          const dtRenewal = new Date(renewalDate);
+          if (!isNaN(dtRenewal.getTime())) {
+            // Standard Indian motor/general policy: start date is 1 year prior + 1 day
+            const dtStart = subDays(addYears(dtRenewal, -1), -1);
+            startDate = format(dtStart, "yyyy-MM-dd");
+          } else {
+            const dtStart = new Date();
+            startDate = format(dtStart, "yyyy-MM-dd");
+            renewalDate = format(addDays(addYears(dtStart, 1), -1), "yyyy-MM-dd");
+          }
+        }
+      } else {
+        const dtStart = new Date();
+        startDate = format(dtStart, "yyyy-MM-dd");
+        renewalDate = format(addDays(addYears(dtStart, 1), -1), "yyyy-MM-dd");
+      }
+
+      // Sanitize phone to ensure strict match with ^[6-9][0-9]{9}$ constraint
+      let cleanPhone = normalizePhone(rec.clientPhone);
+      if (cleanPhone && !/^[6-9][0-9]{9}$/.test(cleanPhone)) {
+        cleanPhone = null;
+      }
+
       return {
         agent_id: agentId,
         client_id: rec.clientId,
         vehicle_number: normalizePlate(rec.vehicleNumber),
-        insurer_name: rec.insurerName.trim(),
-        policy_type: rec.policyType.trim(),
-        start_date: rec.startDate,
-        renewal_date: rec.renewalDate,
-        client_name: normalizeName(rec.clientName),
-        client_phone: normalizePhone(rec.clientPhone),
+        insurer_name: (rec.insurerName || "General Insurance").trim(),
+        policy_type: (rec.policyType || "Comprehensive").trim(),
+        start_date: startDate,
+        renewal_date: renewalDate,
+        client_name: normalizeName(rec.clientName) || "Valued Client",
+        client_phone: cleanPhone,
         reference_name: rec.referenceName ? rec.referenceName.trim() : null,
         status: "active",
-        source: rec.source,
+        source: rec.source || "manual",
         audit_flags: accepted,
         notes: rec.notes ? rec.notes.trim() : null,
       };
@@ -219,16 +249,12 @@ policiesRouter.post("/batch", requireAuth, async (req: Request, res: Response, n
           .limit(1);
 
         if (existing && existing.length > 0) {
-          throw new AppError({
-            code: "DUPLICATE_ACTIVE_VEHICLE",
-            statusCode: 409,
-            message: `Active policy already exists for vehicle ${row.vehicle_number} (${existing[0].client_name})`,
-            details: {
-              existingId: existing[0].id,
-              existingClient: existing[0].client_name,
-              vehicleNumber: row.vehicle_number,
-            },
-          });
+          // If vehicle already has an active policy for this agent, mark the previous policy
+          // as 'renewed' so the new one can be saved as active without index conflict
+          await supabaseAdmin
+            .from("policies")
+            .update({ status: "renewed" })
+            .eq("id", existing[0].id);
         }
       }
     }
@@ -239,7 +265,12 @@ policiesRouter.post("/batch", requireAuth, async (req: Request, res: Response, n
       .select("*");
 
     if (error) {
-      return next(error);
+      throw new AppError({
+        code: "DATABASE_ERROR",
+        statusCode: 400,
+        message: error.message || "Failed to save policies",
+        details: error.details || error.hint || error,
+      });
     }
 
     const created = (data || []).map(mapPolicyRow);
