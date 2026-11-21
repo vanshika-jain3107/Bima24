@@ -107,7 +107,7 @@ async function readUriAsBase64(uri: string, filename?: string): Promise<string> 
 }
 
 export default function AddPolicyScreen() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
 
   const [mode, setMode] = useState<"choose" | "manual">("choose");
