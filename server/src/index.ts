@@ -18,6 +18,22 @@ const app = express();
 // Trust reverse proxy (Cloudflare Tunnel / Nginx) so client IP and rate limit work reliably
 app.set("trust proxy", 1);
 
+// Debug request logging to server.log
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    try {
+      import("fs").then((fs) => {
+        fs.appendFileSync(
+          "server.log",
+          `[${new Date().toISOString()}] ${req.method} ${req.url} -> ${res.statusCode} (${Date.now() - start}ms)\n`
+        );
+      });
+    } catch {}
+  });
+  next();
+});
+
 app.use(helmet());
 app.use(cors()); // In native app clients CORS header is ignored, but allowed for local testing
 app.use(express.json({ limit: "25mb" }));

@@ -236,7 +236,21 @@ policiesRouter.post("/batch", requireAuth, async (req: Request, res: Response, n
       };
     });
 
-    // Check for duplicate active vehicles for this agent
+    // Deduplicate within the batch: if multiple records share the same vehicle_number,
+    // only the latest record is marked active; earlier records are marked renewed to avoid unique constraint failure
+    const seenPlates = new Set<string>();
+    for (let i = rowsToUpsert.length - 1; i >= 0; i--) {
+      const plate = rowsToUpsert[i].vehicle_number;
+      if (plate) {
+        if (seenPlates.has(plate)) {
+          rowsToUpsert[i].status = "renewed";
+        } else {
+          seenPlates.add(plate);
+        }
+      }
+    }
+
+    // Check for duplicate active vehicles for this agent in DB
     for (const row of rowsToUpsert) {
       if (row.vehicle_number) {
         const { data: existing } = await supabaseAdmin

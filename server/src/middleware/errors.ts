@@ -87,6 +87,17 @@ export function errorHandler(
 
   logger.error({ err, path: _req.path, method: _req.method }, "Unhandled server error");
 
+  try {
+    import("fs").then((fs) => {
+      fs.appendFileSync(
+        "server.log",
+        `[${new Date().toISOString()}] UNHANDLED ERROR on ${_req.method} ${_req.path}: ${
+          err instanceof Error ? err.stack || err.message : JSON.stringify(err)
+        }\n`
+      );
+    });
+  } catch {}
+
   res.status(500).json({
     error: {
       code: "INTERNAL_SERVER_ERROR",
