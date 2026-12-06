@@ -160,7 +160,7 @@ export default function SearchScreen() {
         {/* Results Count & Export Button */}
         <View style={styles.summaryRow}>
           <Text style={styles.summaryText}>
-            📋 {t.totalPolicies}: <Text style={styles.summaryCount}>{policies.length}</Text>
+            {t.totalPolicies}: <Text style={styles.summaryCount}>{policies.length}</Text>
           </Text>
           <TouchableOpacity
             style={styles.exportButton}
@@ -185,7 +185,7 @@ export default function SearchScreen() {
         </View>
       ) : error ? (
         <View style={styles.centerContainer}>
-          <Text style={styles.errorText}>⚠️ {t.error}</Text>
+          <Text style={styles.errorText}>{t.error}</Text>
           <TouchableOpacity onPress={() => refetch()} style={styles.retryButton}>
             <Text style={styles.retryText}>{t.tryAgain}</Text>
           </TouchableOpacity>
@@ -205,7 +205,6 @@ export default function SearchScreen() {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>📋</Text>
               <Text style={styles.emptyTitle}>
                 {searchQuery
                   ? t.noPoliciesFound
@@ -227,7 +226,7 @@ export default function SearchScreen() {
                 onPress={() => router.push("/add")}
                 activeOpacity={0.8}
               >
-                <Text style={styles.emptyAddButtonText}>➕ {t.btnAddPolicy}</Text>
+                <Text style={styles.emptyAddButtonText}>{t.btnAddPolicy}</Text>
               </TouchableOpacity>
             </View>
           }
@@ -247,12 +246,12 @@ export default function SearchScreen() {
               </View>
 
               <Text style={styles.insurerText}>
-                🏢 {item.insurerName} • {item.policyType}
+                {item.insurerName} • {item.policyType}
               </Text>
 
               <View style={styles.cardBottom}>
                 <Text style={styles.renewalDate}>
-                  📅 {t.renewalDateLabel.split(" ")[0]}: {item.renewalDate}
+                  {t.renewalDateLabel.split(" ")[0]}: {item.renewalDate}
                 </Text>
 
                 <View style={styles.actionButtonsRow}>
@@ -270,14 +269,14 @@ export default function SearchScreen() {
                         style={styles.whatsappButton}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.whatsappButtonText}>💬 {t.whatsappClient}</Text>
+                        <Text style={styles.whatsappButtonText}>{t.whatsappClient}</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         onPress={() => handleCall(item.clientPhone)}
                         style={styles.callButton}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.callButtonText}>📞 {t.callClient}</Text>
+                        <Text style={styles.callButtonText}>{t.callClient}</Text>
                       </TouchableOpacity>
                     </>
                   ) : null}

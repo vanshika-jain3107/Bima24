@@ -190,7 +190,7 @@ export default function AddPolicyScreen() {
           filename,
           source,
         }),
-        timeoutMs: 60000,
+        timeoutMs: 90000,
       });
 
       if (res.records && res.records.length > 0) {
@@ -391,29 +391,17 @@ export default function AddPolicyScreen() {
 
   const handleNotebookChoice = () => {
     Alert.alert(
-      "📓 " + t.btnNotebookPhoto,
+      t.btnNotebookPhoto,
       lang === "hi"
         ? "रजिस्टर पेज की फोटो कैसे लेना चाहते हैं?"
-        : lang === "hinglish"
-        ? "Register page ki photo kaise lena chahte hain?"
         : "How do you want to select the notebook page?",
       [
         {
-          text:
-            lang === "hi"
-              ? "📷 कैमरा से खींचें"
-              : lang === "hinglish"
-              ? "📷 Camera se Click Karein"
-              : "📷 Take Photo",
+          text: lang === "hi" ? "कैमरा से खींचें" : "Take Photo",
           onPress: () => takePhoto("notebook"),
         },
         {
-          text:
-            lang === "hi"
-              ? "🖼️ गैलरी से चुनें"
-              : lang === "hinglish"
-              ? "🖼️ Gallery se Select Karein"
-              : "🖼️ Choose from Gallery",
+          text: lang === "hi" ? "गैलरी से चुनें" : "Choose from Gallery",
           onPress: () => pickGallery("notebook"),
         },
         {
@@ -426,64 +414,17 @@ export default function AddPolicyScreen() {
 
   const handlePolicyPhotoChoice = () => {
     Alert.alert(
-      "📷 " + t.btnCameraPhoto,
+      t.btnCameraPhoto,
       lang === "hi"
         ? "पॉलिसी की फोटो कैसे जोड़ना चाहते हैं?"
-        : lang === "hinglish"
-        ? "Policy ki photo kaise jodna chahte hain?"
         : "How do you want to select the policy photo?",
       [
         {
-          text:
-            lang === "hi"
-              ? "📷 कैमरा से खींचें"
-              : lang === "hinglish"
-              ? "📷 Camera se Click Karein"
-              : "📷 Take Photo",
+          text: lang === "hi" ? "कैमरा से खींचें" : "Take Photo",
           onPress: () => takePhoto("photo"),
         },
         {
-          text:
-            lang === "hi"
-              ? "🖼️ गैलरी से चुनें"
-              : lang === "hinglish"
-              ? "🖼️ Gallery se Select Karein"
-              : "🖼️ Choose from Gallery",
-          onPress: () => pickGallery("photo"),
-        },
-        {
-          text: t.cancel,
-          style: "cancel",
-        },
-      ]
-    );
-  };
-
-  const handleGalleryChoice = () => {
-    Alert.alert(
-      "🖼️ Gallery Photo",
-      lang === "hi"
-        ? "गैलरी से क्या चुनना चाहते हैं?"
-        : lang === "hinglish"
-        ? "Gallery se kya select karna chahte hain?"
-        : "What are you uploading from Gallery?",
-      [
-        {
-          text:
-            lang === "hi"
-              ? "📓 हाथ से लिखा रजिस्टर"
-              : lang === "hinglish"
-              ? "📓 Notebook / Register Page"
-              : "📓 Notebook Register Page",
-          onPress: () => pickGallery("notebook"),
-        },
-        {
-          text:
-            lang === "hi"
-              ? "📄 प्रिंटेड पॉलिसी फोटो"
-              : lang === "hinglish"
-              ? "📄 Printed Policy Photo"
-              : "📄 Single Policy Photo",
+          text: lang === "hi" ? "गैलरी से चुनें" : "Choose from Gallery",
           onPress: () => pickGallery("photo"),
         },
         {
@@ -581,7 +522,6 @@ export default function AddPolicyScreen() {
           <View style={styles.voiceActions}>
             <BigButton
               title={t.stopRecording}
-              icon="⏹️"
               variant="danger"
               onPress={stopVoiceRecording}
             />
@@ -597,7 +537,6 @@ export default function AddPolicyScreen() {
           <BigButton
             title={t.btnVoiceEntry}
             subtitle="Speak client name, vehicle no, dates aloud"
-            icon="🎤"
             variant="success"
             onPress={startVoiceRecording}
           />
@@ -606,7 +545,6 @@ export default function AddPolicyScreen() {
           <BigButton
             title={t.btnScanDocument}
             subtitle="Auto-extract all policy fields"
-            icon="📄"
             variant="primary"
             onPress={pickDocument}
           />
@@ -614,8 +552,7 @@ export default function AddPolicyScreen() {
           {/* Option 3: Camera / Gallery Photo of Policy */}
           <BigButton
             title={t.btnCameraPhoto}
-            subtitle={lang === "hi" ? "कैमरा या गैलरी से फोटो जोड़ें" : "Camera ya Gallery se photo jodein"}
-            icon="📷"
+            subtitle={lang === "hi" ? "कैमरा या गैलरी से फोटो जोड़ें" : "Take photo or pick from Gallery"}
             variant="primary"
             onPress={handlePolicyPhotoChoice}
           />
@@ -626,19 +563,10 @@ export default function AddPolicyScreen() {
             subtitle={
               lang === "hi"
                 ? "कैमरा से खींचें या गैलरी से चुनें"
-                : "Camera se click ya Gallery se select karein"
+                : "Take photo or pick from Gallery"
             }
-            icon="📓"
             variant="secondary"
             onPress={handleNotebookChoice}
-          />
-
-          {/* Option 5: Gallery Photo */}
-          <BigButton
-            title="🖼️ Gallery Photo"
-            subtitle={lang === "hi" ? "गैलरी से कोई भी फोटो चुनें" : "Pick any photo from phone gallery"}
-            variant="outline"
-            onPress={handleGalleryChoice}
           />
 
           <View style={styles.dividerRow}>
@@ -650,7 +578,6 @@ export default function AddPolicyScreen() {
           {/* Option 6: Manual Form */}
           <BigButton
             title={t.btnManualEntry}
-            icon="✍️"
             variant="outline"
             onPress={() => setMode("manual")}
           />

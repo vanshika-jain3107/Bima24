@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { Policy } from "./schemas/policy";
+import { apiFetch } from "./api";
 import { log } from "./logger";
 
 export const RENEWAL_CHANNEL_ID = "renewal-alarms";
@@ -25,13 +26,12 @@ export async function initNotificationChannel(): Promise<void> {
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 500, 250, 500],
         lightColor: "#1D4ED8",
-        sound: "default",
         enableVibrate: true,
         enableLights: true,
         showBadge: true,
       });
-    } catch (err) {
-      log.warn("Failed to set notification channel", { err });
+    } catch {
+      // Expo Go on Android SDK 53+ may reject custom channel creation; local notifications still work on default channel
     }
   }
 }
@@ -60,13 +60,33 @@ export async function requestAlarmPermissions(): Promise<boolean> {
   }
 }
 
+function buildNotificationBody(items: Policy[]): string {
+  const count = items.length;
+  const first = items[0];
+  const firstTag = first.vehicleNumber
+    ? `${first.clientName} (${first.vehicleNumber})`
+    : `${first.clientName} (${first.policyType})`;
+
+  if (count === 1) {
+    return `${firstTag} की पॉलिसी अगले 24 घंटे में रिन्यू होनी है। बोलकर सुनने के लिए टैप करें।`;
+  }
+  return `${firstTag} व ${count - 1} अन्य पॉलिसी अगले 24 घंटे में रिन्यू होनी हैं। सुनने के लिए टैप करें।`;
+}
+
+function getISTDateString(offsetDays: number = 0): string {
+  const now = new Date();
+  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000 + offsetDays * 24 * 60 * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
+}
+
 /**
  * Schedule renewal alarms for active policies.
  * Alarms are set for 1 day before the policy renewal date at alertTimeStr (default 09:00).
  */
 export async function scheduleRenewalAlarms(
   policies: Policy[],
-  alertTimeStr: string = "09:00"
+  alertTimeStr: string = "09:00",
+  triggerCatchupIfMissed: boolean = false
 ): Promise<number> {
   try {
     await initNotificationChannel();
@@ -104,6 +124,8 @@ export async function scheduleRenewalAlarms(
     const [hourStr, minStr] = alertTimeStr.split(":");
     const hour = parseInt(hourStr || "9", 10);
     const minute = parseInt(minStr || "0", 10);
+    const todayIST = getISTDateString(0);
+    const tomorrowIST = getISTDateString(1);
     let scheduledCount = 0;
 
     for (const [renewalDate, items] of grouped.entries()) {
@@ -115,17 +137,18 @@ export async function scheduleRenewalAlarms(
       const renDate = new Date(y, m - 1, d, hour, minute, 0, 0);
       // 1 day before renewal:
       const triggerDate = new Date(renDate.getTime() - 24 * 60 * 60 * 1000);
+      const count = items.length;
+      const body = buildNotificationBody(items);
 
       // Only schedule if trigger date is in the future
       if (triggerDate.getTime() > Date.now()) {
-        const count = items.length;
         const identifier = `bima24_renewal_${renewalDate}`;
 
         await Notifications.scheduleNotificationAsync({
           identifier,
           content: {
             title: `Bima24 — कल पॉलिसी रिन्यूअल (${count})`,
-            body: `${count} पॉलिसी कल रिन्यू होनी हैं। सुनने और देखने के लिए तुरंत टैप करें।`,
+            body,
             data: {
               type: "due_renewal",
               renewalDate,
@@ -141,14 +164,77 @@ export async function scheduleRenewalAlarms(
           },
         });
         scheduledCount++;
+      } else if (
+        triggerCatchupIfMissed &&
+        (renewalDate === todayIST || renewalDate === tomorrowIST)
+      ) {
+        // Policy is due within next 24h and today's scheduled alertTime already passed — fire catchup in 5s
+        await Notifications.scheduleNotificationAsync({
+          identifier: `bima24_catchup_${renewalDate}`,
+          content: {
+            title: `Bima24 — 24 घंटे के अंदर रिन्यूअल (${count})`,
+            body,
+            data: {
+              type: "due_renewal",
+              renewalDate,
+              count,
+            },
+            sound: "default",
+            priority: Notifications.AndroidNotificationPriority.MAX,
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: 5,
+            repeats: false,
+            channelId: RENEWAL_CHANNEL_ID,
+          },
+        });
+        scheduledCount++;
       }
     }
 
-    log.info(`Scheduled ${scheduledCount} renewal alarm notifications`);
+    log.info(`Scheduled ${scheduledCount} renewal alarm notifications (alertTime=${alertTimeStr})`);
     return scheduledCount;
   } catch (err) {
     log.error("Failed to schedule renewal alarms", err);
     return 0;
+  }
+}
+
+/**
+ * Fetch all active policies and agent's preferred alertTime, then sync local 24h alarms.
+ */
+export async function syncAllRenewalAlarms(
+  triggerCatchupIfMissed: boolean = false
+): Promise<{ scheduledCount: number; alertTime: string }> {
+  try {
+    const [policiesRes, profileRes] = await Promise.allSettled([
+      apiFetch<{ items: Policy[] }>("/api/policies?status=active&limit=100"),
+      apiFetch<{ alertTime?: string }>("/api/profile"),
+    ]);
+
+    const policies =
+      policiesRes.status === "fulfilled" && Array.isArray(policiesRes.value?.items)
+        ? policiesRes.value.items
+        : [];
+    const alertTime =
+      profileRes.status === "fulfilled" && profileRes.value?.alertTime
+        ? profileRes.value.alertTime.slice(0, 5)
+        : "09:00";
+
+    if (policies.length === 0) {
+      return { scheduledCount: 0, alertTime };
+    }
+
+    const scheduledCount = await scheduleRenewalAlarms(
+      policies,
+      alertTime,
+      triggerCatchupIfMissed
+    );
+    return { scheduledCount, alertTime };
+  } catch (err) {
+    log.warn("Failed to sync all renewal alarms", { err });
+    return { scheduledCount: 0, alertTime: "09:00" };
   }
 }
 
@@ -203,7 +289,7 @@ export async function testAlarmIn10Seconds(): Promise<boolean> {
     await Notifications.scheduleNotificationAsync({
       identifier: `bima24_test_${Date.now()}`,
       content: {
-        title: "Bima24 — टेस्ट अलार्म 🔔",
+        title: "Bima24 — टेस्ट अलार्म",
         body: "अलार्म काम कर रहा है! रिन्यूअल लिस्ट सुनने के लिए तुरंत टैप करें।",
         data: {
           type: "due_renewal_test",

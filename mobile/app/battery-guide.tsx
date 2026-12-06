@@ -70,12 +70,12 @@ export default function BatteryGuideScreen() {
     setTesting(false);
     if (scheduled) {
       Alert.alert(
-        "🔔 " + t.appName,
+        t.appName,
         t.testAlarmScheduled,
         [{ text: t.ok }]
       );
     } else {
-      Alert.alert("⚠️ " + t.appName, t.error, [{ text: t.ok }]);
+      Alert.alert(t.appName, t.error, [{ text: t.ok }]);
     }
   };
 
@@ -83,7 +83,6 @@ export default function BatteryGuideScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Intro Banner */}
       <View style={styles.introCard}>
-        <Text style={styles.introIcon}>⏰ ⚡</Text>
         <Text style={styles.introTitle}>{t.batteryGuideTitle}</Text>
         <Text style={styles.introDesc}>
           समय पर रिन्यूअल अलार्म बजने के लिए आपके फोन में Bima24 की बैटरी और ऑटो-स्टार्ट सेटिंग्स सही होना जरूरी है।
@@ -105,7 +104,7 @@ export default function BatteryGuideScreen() {
           onPress={handleOpenAppSettings}
           activeOpacity={0.8}
         >
-          <Text style={styles.actionBtnSecondaryText}>⚙️ {t.openSettings}</Text>
+          <Text style={styles.actionBtnSecondaryText}>{t.openSettings}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity

@@ -3,13 +3,72 @@ import { log } from "./logger";
 import { Language } from "../i18n/types";
 import { Policy } from "./schemas/policy";
 
+const MONTHS_HI = [
+  "",
+  "जनवरी",
+  "फ़रवरी",
+  "मार्च",
+  "अप्रैल",
+  "मई",
+  "जून",
+  "जुलाई",
+  "अगस्त",
+  "सितंबर",
+  "अक्टूबर",
+  "नवंबर",
+  "दिसंबर",
+];
+
+const MONTHS_EN = [
+  "",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
 export function formatPlateForSpeech(plate: string | null | undefined): string {
   if (!plate) return "";
-  return plate
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .split("")
-    .join(" ");
+  const clean = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const match = clean.match(/^([A-Z]{2})(\d{1,2})([A-Z]{0,3})(\d{4})$/);
+  if (match) {
+    const [, state, rto, series, num] = match;
+    return [
+      state.split("").join(" "),
+      rto.split("").join(" "),
+      series ? series.split("").join(" ") : "",
+      num.split("").join(" "),
+    ]
+      .filter(Boolean)
+      .join(", ");
+  }
+  return clean.split("").join(" ");
+}
+
+export function formatDateForSpeech(
+  isoDate: string | null | undefined,
+  lang: Language = "hi"
+): string {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+    return isoDate || "";
+  }
+  const [, month, day] = isoDate.split("-").map(Number);
+  const monthName = lang === "hi" ? MONTHS_HI[month] : MONTHS_EN[month];
+  return monthName ? `${day} ${monthName}` : isoDate;
+}
+
+function getTodayISTLocal(): string {
+  const now = new Date();
+  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
 }
 
 export async function checkHindiVoiceAvailable(): Promise<boolean> {
@@ -31,7 +90,7 @@ export async function speakReadback({
   clientName,
   vehicleNumber,
   renewalDate,
-  lang = "hinglish",
+  lang = "hi",
   onDone,
 }: {
   clientName: string;
@@ -44,15 +103,20 @@ export async function speakReadback({
     await Speech.stop();
 
     const speakablePlate = formatPlateForSpeech(vehicleNumber);
-    const dateText = renewalDate || "तारीख उपलब्ध नहीं";
+    const dateText = renewalDate
+      ? formatDateForSpeech(renewalDate, lang)
+      : lang === "hi"
+      ? "तारीख उपलब्ध नहीं"
+      : "date not available";
+
+    const plateSegmentHi = speakablePlate ? `गाड़ी नंबर ${speakablePlate}, ` : "";
+    const plateSegmentEn = speakablePlate ? `vehicle number ${speakablePlate}, ` : "";
 
     let textToSpeak = "";
     if (lang === "hi") {
-      textToSpeak = `${clientName}, गाड़ी नंबर ${speakablePlate}, रिन्यूअल तारीख ${dateText}। क्या यह जानकारी सुरक्षित करें?`;
-    } else if (lang === "en") {
-      textToSpeak = `${clientName}, vehicle number ${speakablePlate}, renewal date ${dateText}. Should I save this policy?`;
+      textToSpeak = `${clientName}, ${plateSegmentHi}रिन्यूअल तारीख ${dateText}। क्या यह जानकारी सुरक्षित करें?`;
     } else {
-      textToSpeak = `${clientName}, gaadi number ${speakablePlate}, renewal date ${dateText}. Kya ise save karein?`;
+      textToSpeak = `${clientName}, ${plateSegmentEn}renewal date ${dateText}. Should I save this policy?`;
     }
 
     const voiceLang = lang === "en" ? "en-IN" : "hi-IN";
@@ -74,7 +138,7 @@ export async function speakReadback({
 
 export async function speakDueRenewalsList({
   policies,
-  lang = "hinglish",
+  lang = "hi",
   onDone,
 }: {
   policies: Policy[];
@@ -89,33 +153,29 @@ export async function speakDueRenewalsList({
     }
 
     const count = policies.length;
+    const todayIST = getTodayISTLocal();
     let textToSpeak = "";
 
     if (lang === "hi") {
-      textToSpeak = `कल कुल ${count} पॉलिसी रिन्यू होनी हैं। `;
+      textToSpeak = `अगले 24 घंटे में कुल ${count} पॉलिसी रिन्यू होनी हैं। `;
       policies.forEach((p, idx) => {
         const plate = formatPlateForSpeech(p.vehicleNumber);
         const plateText = plate ? `गाड़ी नंबर ${plate}, ` : "";
-        textToSpeak += `पॉलिसी नंबर ${idx + 1}: ग्राहक ${p.clientName}, ${plateText}कंपनी ${p.insurerName}, प्रकार ${p.policyType}, रिन्यूअल तारीख ${p.renewalDate}। `;
+        const spokenDate = formatDateForSpeech(p.renewalDate, "hi");
+        const whenText = p.renewalDate === todayIST ? `आज ${spokenDate}` : `कल ${spokenDate}`;
+        textToSpeak += `पॉलिसी नंबर ${idx + 1}: ग्राहक ${p.clientName}, ${plateText}कंपनी ${p.insurerName}, ${p.policyType}, रिन्यूअल ${whenText}। `;
       });
-      textToSpeak += "सूची समाप्त हुई। ग्राहक को कॉल करने के लिए स्क्रीन पर बटन दबाएं।";
-    } else if (lang === "en") {
-      textToSpeak = `Tomorrow, a total of ${count} policies are due for renewal. `;
+      textToSpeak += "सूची समाप्त हुई। ग्राहक को कॉल या व्हाट्सएप करने के लिए स्क्रीन पर बटन दबाएं।";
+    } else {
+      textToSpeak = `In the next 24 hours, ${count} ${count === 1 ? "policy is" : "policies are"} due for renewal. `;
       policies.forEach((p, idx) => {
         const plate = formatPlateForSpeech(p.vehicleNumber);
         const plateText = plate ? `vehicle number ${plate}, ` : "";
-        textToSpeak += `Policy number ${idx + 1}: Client ${p.clientName}, ${plateText}company ${p.insurerName}, type ${p.policyType}, renewal date ${p.renewalDate}. `;
+        const spokenDate = formatDateForSpeech(p.renewalDate, "en");
+        const whenText = p.renewalDate === todayIST ? `today, ${spokenDate}` : `tomorrow, ${spokenDate}`;
+        textToSpeak += `Policy number ${idx + 1}: Client ${p.clientName}, ${plateText}company ${p.insurerName}, ${p.policyType}, due ${whenText}. `;
       });
-      textToSpeak += "End of list. Tap on screen to call any client.";
-    } else {
-      // hinglish
-      textToSpeak = `Kal kul ${count} policy renew honi hain. `;
-      policies.forEach((p, idx) => {
-        const plate = formatPlateForSpeech(p.vehicleNumber);
-        const plateText = plate ? `gaadi number ${plate}, ` : "";
-        textToSpeak += `Policy number ${idx + 1}: Grahak ${p.clientName}, ${plateText}company ${p.insurerName}, type ${p.policyType}, renewal date ${p.renewalDate}. `;
-      });
-      textToSpeak += "List poori hui. Call karne ke liye screen par tap karein.";
+      textToSpeak += "End of list. Tap on screen to call or WhatsApp any client.";
     }
 
     const voiceLang = lang === "en" ? "en-IN" : "hi-IN";
@@ -132,6 +192,41 @@ export async function speakDueRenewalsList({
     });
   } catch (err) {
     log.error("Failed to speak due renewals list", err);
+  }
+}
+
+export async function speakTestNotification({
+  lang = "hi",
+  onDone,
+}: {
+  lang?: Language;
+  onDone?: () => void;
+}): Promise<void> {
+  try {
+    await Speech.stop();
+
+    let textToSpeak = "";
+    if (lang === "hi") {
+      textToSpeak =
+        "बीमा24 टेस्ट अलार्म सफल रहा! जब भी अगले 24 घंटे में कोई पॉलिसी रिन्यू होने वाली होगी, तो मैं आपको इसी तरह बोलकर याद दिलाऊंगा।";
+    } else {
+      textToSpeak =
+        "Bima24 test alarm is working! Whenever a policy is due for renewal in the next 24 hours, I will remind you aloud just like this.";
+    }
+
+    const voiceLang = lang === "en" ? "en-IN" : "hi-IN";
+    Speech.speak(textToSpeak, {
+      language: voiceLang,
+      pitch: 1.0,
+      rate: 0.9,
+      onDone,
+      onError: () => {
+        Speech.speak(textToSpeak, { onDone });
+      },
+    });
+  } catch (err) {
+    log.error("Failed to speak test notification", err);
+    if (onDone) onDone();
   }
 }
 

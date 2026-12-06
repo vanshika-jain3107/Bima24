@@ -19,14 +19,13 @@ export function AuditBanner({
   const { lang, t } = useI18n();
 
   const isError = issue.severity === "error";
-  const messageText = issue.message[lang] || issue.message.hinglish || issue.message.en;
+  const messageText = issue.message[lang] || issue.message.en;
 
   const isDuplicate = issue.code === "DUPLICATE_ACTIVE_VEHICLE";
 
   return (
     <View style={[styles.container, isError ? styles.errorContainer : styles.warningContainer]}>
       <View style={styles.textRow}>
-        <Text style={styles.icon}>{isError ? "🛑" : "⚠️"}</Text>
         <Text style={[styles.message, isError ? styles.errorMessage : styles.warningMessage]}>
           {messageText}
         </Text>
@@ -40,7 +39,7 @@ export function AuditBanner({
             activeOpacity={0.7}
           >
             <Text style={styles.suggestionButtonText}>
-              ✓ {t.applySuggestion}: "{issue.suggestion.value}"
+              {t.applySuggestion}: "{issue.suggestion.value}"
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -51,7 +50,7 @@ export function AuditBanner({
             onPress={onResolveDuplicate}
             activeOpacity={0.7}
           >
-            <Text style={styles.duplicateButtonText}>🔄 {t.duplicateAction}</Text>
+            <Text style={styles.duplicateButtonText}>{t.duplicateAction}</Text>
           </TouchableOpacity>
         ) : null}
 

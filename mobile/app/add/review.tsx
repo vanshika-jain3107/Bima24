@@ -18,16 +18,17 @@ import { addToOutbox } from "../../src/db/index";
 import { flushOutbox } from "../../src/lib/sync";
 import { getPendingReviewItems, clearReviewItems, ReviewItem } from "../../src/lib/reviewStore";
 import { speakReadback, stopSpeech } from "../../src/lib/speech";
+import { syncAllRenewalAlarms } from "../../src/lib/alarms";
 
 const CATEGORY_OPTIONS = [
-  { id: "motor", label: "🚗 Motor (Car/Bike)", isMotor: true, defaultType: "Comprehensive" },
-  { id: "stock", label: "📦 Stock (स्टॉक)", isMotor: false, defaultType: "Stock" },
-  { id: "factory", label: "🏭 Factory (फैक्ट्री)", isMotor: false, defaultType: "Factory" },
-  { id: "machine", label: "⚙️ Machine (मशीन)", isMotor: false, defaultType: "Machine" },
-  { id: "shop", label: "🏪 Shop / Godown", isMotor: false, defaultType: "Shop" },
-  { id: "health", label: "🏥 Health", isMotor: false, defaultType: "Health" },
-  { id: "fire", label: "🔥 Fire", isMotor: false, defaultType: "Fire" },
-  { id: "other", label: "✏️ Other", isMotor: false, defaultType: "General Insurance" },
+  { id: "motor", label: "Motor (Car/Bike)", isMotor: true, defaultType: "Comprehensive" },
+  { id: "stock", label: "Stock (स्टॉक)", isMotor: false, defaultType: "Stock" },
+  { id: "factory", label: "Factory (फैक्ट्री)", isMotor: false, defaultType: "Factory" },
+  { id: "machine", label: "Machine (मशीन)", isMotor: false, defaultType: "Machine" },
+  { id: "shop", label: "Shop / Godown", isMotor: false, defaultType: "Shop" },
+  { id: "health", label: "Health", isMotor: false, defaultType: "Health" },
+  { id: "fire", label: "Fire", isMotor: false, defaultType: "Fire" },
+  { id: "other", label: "Other", isMotor: false, defaultType: "General Insurance" },
 ];
 
 export default function ReviewScreen() {
@@ -335,6 +336,9 @@ export default function ReviewScreen() {
       // 2. Flush outbox
       const syncResult = await flushOutbox();
 
+      // 3. Re-sync 24h renewal voice alarms (trigger catch-up if any new policy is due within 24h)
+      syncAllRenewalAlarms(true).catch(() => {});
+
       clearReviewItems();
       if (syncResult.succeeded > 0) {
         Alert.alert("✅ " + t.saveSuccess, undefined, [
@@ -414,7 +418,7 @@ export default function ReviewScreen() {
                 style={styles.deleteIconButton}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.deleteIconText}>🗑️</Text>
+                <Text style={styles.deleteIconText}>Remove</Text>
               </TouchableOpacity>
             ) : null}
           </View>
@@ -425,8 +429,8 @@ export default function ReviewScreen() {
           <View style={styles.rawTextContainer}>
             <Text style={styles.rawTextLabel}>
               {item.data.source === "voice"
-                ? "🗣️ Voice Transcript:"
-                : `📝 ${t.sourceLine} #${index + 1}:`}
+                ? "Voice Transcript:"
+                : `${t.sourceLine} #${index + 1}:`}
             </Text>
             <Text style={styles.rawTextContent}>"{item.rawText}"</Text>
           </View>
@@ -568,7 +572,7 @@ export default function ReviewScreen() {
           onPress={handleReset}
           activeOpacity={0.7}
         >
-          <Text style={styles.headerResetText}>🔄 {t.btnReset}</Text>
+          <Text style={styles.headerResetText}>{t.btnReset}</Text>
         </TouchableOpacity>
       </View>
 
@@ -587,7 +591,7 @@ export default function ReviewScreen() {
                   viewMode === "step" && styles.modeButtonTextActive,
                 ]}
               >
-                🔎 {t.viewOneByOne}
+                {t.viewOneByOne}
               </Text>
             </TouchableOpacity>
 
@@ -602,7 +606,7 @@ export default function ReviewScreen() {
                   viewMode === "all" && styles.modeButtonTextActive,
                 ]}
               >
-                📑 {t.viewAllList} ({records.length})
+                {t.viewAllList} ({records.length})
               </Text>
             </TouchableOpacity>
           </View>
@@ -695,7 +699,7 @@ export default function ReviewScreen() {
                 <Text style={styles.stepNextButtonText}>
                   {currentIndex < records.length - 1
                     ? t.confirmAndNext
-                    : `💾 ${t.saveAll} (${records.length})`}
+                    : `${t.saveAll} (${records.length})`}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -708,7 +712,7 @@ export default function ReviewScreen() {
               activeOpacity={0.8}
             >
               <Text style={styles.quickSaveText}>
-                💾 {saving ? t.saving : `${t.saveAll} (${records.length} Policies)`}
+                {saving ? t.saving : `${t.saveAll} (${records.length} Policies)`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -720,14 +724,13 @@ export default function ReviewScreen() {
 
           {hasBlockingErrors ? (
             <View style={styles.blockingWarning}>
-              <Text style={styles.blockingWarningText}>⚠️ {t.hasErrors}</Text>
+              <Text style={styles.blockingWarningText}>{t.hasErrors}</Text>
             </View>
           ) : null}
 
           <View style={styles.saveContainer}>
             <BigButton
               title={saving ? t.saving : `${t.saveAll} (${records.length} Policies)`}
-              icon="💾"
               variant="primary"
               onPress={() => handleSaveAll(false)}
               loading={saving}
@@ -738,7 +741,7 @@ export default function ReviewScreen() {
               onPress={handleReset}
               activeOpacity={0.7}
             >
-              <Text style={styles.bottomResetText}>🔄 {t.btnReset}</Text>
+              <Text style={styles.bottomResetText}>{t.btnReset}</Text>
             </TouchableOpacity>
           </View>
         </View>

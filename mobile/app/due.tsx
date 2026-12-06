@@ -17,33 +17,34 @@ import { apiFetch } from "../src/lib/api";
 import { Policy } from "../src/lib/schemas/policy";
 import {
   speakDueRenewalsList,
+  speakTestNotification,
   stopSpeech,
   checkHindiVoiceAvailable,
 } from "../src/lib/speech";
 import {
   snoozeRenewalAlarm,
-  scheduleRenewalAlarms,
+  syncAllRenewalAlarms,
+  testAlarmIn10Seconds,
 } from "../src/lib/alarms";
 
 export default function DueScreen() {
   const { t, lang } = useI18n();
   const router = useRouter();
-  const { speak } = useLocalSearchParams<{ speak?: string }>();
+  const { speak, test } = useLocalSearchParams<{ speak?: string; test?: string }>();
 
   const [tab, setTab] = useState<"tomorrow" | "week">("tomorrow");
   const [isSpeakingState, setIsSpeakingState] = useState(false);
   const [hindiVoiceAvailable, setHindiVoiceAvailable] = useState<boolean | null>(null);
   const [dismissVoiceWarning, setDismissVoiceWarning] = useState(false);
+  const [testingAlarm, setTestingAlarm] = useState(false);
   const hasSpokenRef = useRef(false);
 
   const { data, isLoading, error, refetch, isRefetching } = useQuery<{ items: Policy[]; date: string }>({
     queryKey: ["policies-due", tab],
     queryFn: async () => {
       const res = await apiFetch<{ items: Policy[]; date: string }>(`/api/policies/due?range=${tab}`);
-      // Sync local alarms in the background
-      if (res?.items) {
-        scheduleRenewalAlarms(res.items).catch(() => {});
-      }
+      // Sync all upcoming 24h alarms in the background
+      syncAllRenewalAlarms(false).catch(() => {});
       return res;
     },
   });
@@ -66,11 +67,19 @@ export default function DueScreen() {
 
   // Auto-speak if navigated with ?speak=true once policies are loaded
   useEffect(() => {
-    if (speak === "true" && policies.length > 0 && !hasSpokenRef.current) {
+    if (isLoading || hasSpokenRef.current) return;
+    if (speak === "true" && policies.length > 0) {
       hasSpokenRef.current = true;
       handleStartSpeaking();
+    } else if (speak === "true" && test === "true" && policies.length === 0) {
+      hasSpokenRef.current = true;
+      setIsSpeakingState(true);
+      speakTestNotification({
+        lang,
+        onDone: () => setIsSpeakingState(false),
+      });
     }
-  }, [speak, policies]);
+  }, [speak, test, isLoading, policies]);
 
   const handleStartSpeaking = () => {
     if (policies.length === 0) return;
@@ -103,6 +112,29 @@ export default function DueScreen() {
     }
   };
 
+  const handleWhatsApp = (item: Policy) => {
+    if (!item.clientPhone) return;
+    const cleanPhone = item.clientPhone.replace(/\D/g, "");
+    const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const assetLabel = item.vehicleNumber || item.policyType || "Insurance";
+    const msg =
+      lang === "hi"
+        ? `नमस्ते ${item.clientName} जी, आपकी ${assetLabel} (${item.insurerName}) पॉलिसी का रिन्यूअल ${item.renewalDate} को है। कृपया समय पर रिन्यू करवाएं। - Bima24`
+        : `Hello ${item.clientName}, your ${assetLabel} (${item.insurerName}) policy is due for renewal on ${item.renewalDate}. Please renew it on time. - Bima24`;
+    Linking.openURL(`https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`);
+  };
+
+  const handleTestVoiceAlarm = async () => {
+    setTestingAlarm(true);
+    const ok = await testAlarmIn10Seconds();
+    setTestingAlarm(false);
+    if (ok) {
+      Alert.alert("🔔 " + t.appName, t.testAlarmScheduled, [{ text: t.ok }]);
+    } else {
+      Alert.alert("⚠️ " + t.appName, t.error, [{ text: t.ok }]);
+    }
+  };
+
   return (
     <View style={styles.container}>
       {/* Tabs: Tomorrow vs Week */}
@@ -116,7 +148,7 @@ export default function DueScreen() {
           activeOpacity={0.8}
         >
           <Text style={[styles.tabText, tab === "tomorrow" && styles.tabTextActive]}>
-            ⏰ {t.tabTomorrow}
+            {t.tabTomorrow} (24h)
           </Text>
         </TouchableOpacity>
 
@@ -129,7 +161,7 @@ export default function DueScreen() {
           activeOpacity={0.8}
         >
           <Text style={[styles.tabText, tab === "week" && styles.tabTextActive]}>
-            📅 {t.tabWeek}
+            {t.tabWeek}
           </Text>
         </TouchableOpacity>
       </View>
@@ -138,7 +170,7 @@ export default function DueScreen() {
       {hindiVoiceAvailable === false && !dismissVoiceWarning && (
         <View style={styles.voiceWarningCard}>
           <View style={styles.voiceWarningHeader}>
-            <Text style={styles.voiceWarningTitle}>⚠️ {t.hindiVoiceWarning}</Text>
+            <Text style={styles.voiceWarningTitle}>{t.hindiVoiceWarning}</Text>
             <TouchableOpacity onPress={() => setDismissVoiceWarning(true)}>
               <Text style={styles.dismissBtn}>✕</Text>
             </TouchableOpacity>
@@ -156,7 +188,7 @@ export default function DueScreen() {
               onPress={handleStopSpeaking}
               activeOpacity={0.8}
             >
-              <Text style={styles.stopButtonText}>⏹️ {t.stopSpeaking}</Text>
+              <Text style={styles.stopButtonText}>{t.stopSpeaking}</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
@@ -164,7 +196,7 @@ export default function DueScreen() {
               onPress={handleStartSpeaking}
               activeOpacity={0.8}
             >
-              <Text style={styles.speakButtonText}>🔊 {t.speakAloud}</Text>
+              <Text style={styles.speakButtonText}>{t.speakAloud}</Text>
             </TouchableOpacity>
           )}
 
@@ -173,7 +205,7 @@ export default function DueScreen() {
             onPress={handleSnooze}
             activeOpacity={0.8}
           >
-            <Text style={styles.snoozeButtonText}>⏰ {t.snoozeOneHour}</Text>
+            <Text style={styles.snoozeButtonText}>{t.snoozeOneHour}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -181,7 +213,7 @@ export default function DueScreen() {
             onPress={() => router.push("/battery-guide")}
             activeOpacity={0.8}
           >
-            <Text style={styles.batteryButtonText}>⚙️</Text>
+            <Text style={styles.batteryButtonText}>Settings</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -194,7 +226,7 @@ export default function DueScreen() {
         </View>
       ) : error ? (
         <View style={styles.centerContainer}>
-          <Text style={styles.errorText}>⚠️ {t.error}</Text>
+          <Text style={styles.errorText}>{t.error}</Text>
           <TouchableOpacity onPress={() => refetch()} style={styles.retryButton}>
             <Text style={styles.retryText}>{t.tryAgain}</Text>
           </TouchableOpacity>
@@ -214,8 +246,15 @@ export default function DueScreen() {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>🎉</Text>
               <Text style={styles.emptyText}>{t.noDuePolicies}</Text>
+              <TouchableOpacity
+                style={styles.testVoiceBtn}
+                onPress={handleTestVoiceAlarm}
+                disabled={testingAlarm}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.testVoiceBtnText}>{t.testAlarm10s}</Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.emptyBatteryGuideBtn}
                 onPress={() => router.push("/battery-guide")}
@@ -240,23 +279,35 @@ export default function DueScreen() {
               </View>
 
               <Text style={styles.insurerText}>
-                🏢 {item.insurerName} • {item.policyType}
+                {item.insurerName} • {item.policyType}
               </Text>
 
               <View style={styles.cardBottom}>
                 <Text style={styles.renewalDate}>
-                  ⚠️ {t.renewalDateLabel.split(" ")[0]}: {item.renewalDate}
+                  {t.renewalDateLabel.split(" ")[0]}: {item.renewalDate}
                 </Text>
 
-                {item.clientPhone ? (
-                  <TouchableOpacity
-                    onPress={() => handleCall(item.clientPhone)}
-                    style={styles.callButton}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.callButtonText}>📞 {t.callClient}</Text>
-                  </TouchableOpacity>
-                ) : null}
+                <View style={styles.cardActionsRow}>
+                  {item.clientPhone ? (
+                    <TouchableOpacity
+                      onPress={() => handleWhatsApp(item)}
+                      style={styles.whatsappButton}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.whatsappButtonText}>WA</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {item.clientPhone ? (
+                    <TouchableOpacity
+                      onPress={() => handleCall(item.clientPhone)}
+                      style={styles.callButton}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.callButtonText}>{t.callClient}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
               </View>
             </View>
           )}
@@ -478,6 +529,40 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   callButtonText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  cardActionsRow: {
+    flexDirection: "row",
+    gap: 8,
+    alignItems: "center",
+  },
+  whatsappButton: {
+    backgroundColor: "#DCFCE7",
+    borderWidth: 1.5,
+    borderColor: "#16A34A",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    minHeight: 48,
+    justifyContent: "center",
+  },
+  whatsappButtonText: {
+    color: "#15803D",
+    fontSize: 15,
+    fontWeight: "800",
+  },
+  testVoiceBtn: {
+    backgroundColor: "#1D4ED8",
+    paddingVertical: 14,
+    paddingHorizontal: 22,
+    borderRadius: 12,
+    marginBottom: 12,
+    minHeight: 52,
+    justifyContent: "center",
+  },
+  testVoiceBtnText: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "800",

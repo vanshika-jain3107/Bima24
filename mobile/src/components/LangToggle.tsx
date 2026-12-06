@@ -8,7 +8,6 @@ export function LangToggle() {
 
   const options: { id: Language; label: string }[] = [
     { id: "hi", label: "हिन्दी" },
-    { id: "hinglish", label: "Hinglish" },
     { id: "en", label: "EN" },
   ];
 

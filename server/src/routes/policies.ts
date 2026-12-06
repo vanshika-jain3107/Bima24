@@ -45,8 +45,8 @@ policiesRouter.get("/due", requireAuth, async (req: Request, res: Response, next
     let toDate: string;
 
     if (range === "tomorrow") {
-      fromDate = getTomorrowIST();
-      toDate = fromDate;
+      fromDate = getTodayIST();
+      toDate = getTomorrowIST();
     } else {
       fromDate = getTodayIST();
       const zonedNow = toZonedTime(new Date(), IST_TIMEZONE);

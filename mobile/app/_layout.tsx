@@ -6,7 +6,7 @@ import * as Notifications from "expo-notifications";
 import { I18nProvider } from "../src/i18n/index";
 import { AuthProvider, useAuth } from "../src/context/AuthContext";
 import { flushOutbox } from "../src/lib/sync";
-import { initNotificationChannel } from "../src/lib/alarms";
+import { initNotificationChannel, syncAllRenewalAlarms } from "../src/lib/alarms";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,51 +34,68 @@ function NavigationGate({ children }: { children: React.ReactNode }) {
     }
   }, [session, loading, segments, router]);
 
-  // Flush outbox on app foreground or mount
+  // Flush outbox & sync 24h renewal alarms on app foreground or login
+  const userId = session?.user?.id;
   useEffect(() => {
-    if (session) {
+    if (userId) {
       flushOutbox().catch(() => {});
+      syncAllRenewalAlarms(false).catch(() => {});
     }
 
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active" && session) {
+      if (state === "active" && userId) {
         flushOutbox().catch(() => {});
+        syncAllRenewalAlarms(false).catch(() => {});
       }
     });
 
     return () => {
       subscription.remove();
     };
-  }, [session]);
+  }, [userId]);
 
-  // Handle notification responses (e.g. user tapped renewal alarm)
+  // Handle notification responses (tap) and foreground arrivals (auto-speak)
   useEffect(() => {
     initNotificationChannel().catch(() => {});
 
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data;
+    const navigateFromNotificationData = (data: Record<string, unknown> | undefined) => {
       if (data && typeof data.type === "string" && data.type.startsWith("due_renewal")) {
-        router.push("/due?speak=true");
+        const isTest = data.type === "due_renewal_test";
+        router.push(isTest ? "/due?speak=true&test=true" : "/due?speak=true");
       }
+    };
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      navigateFromNotificationData(
+        response.notification.request.content.data as Record<string, unknown> | undefined
+      );
+    });
+
+    const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      navigateFromNotificationData(
+        notification.request.content.data as Record<string, unknown> | undefined
+      );
     });
 
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (response) {
-          const data = response.notification.request.content.data;
-          if (data && typeof data.type === "string" && data.type.startsWith("due_renewal")) {
-            router.push("/due?speak=true");
-          }
+          navigateFromNotificationData(
+            response.notification.request.content.data as Record<string, unknown> | undefined
+          );
         }
       })
       .catch(() => {});
 
     return () => {
-      sub.remove();
+      responseSub.remove();
+      receivedSub.remove();
     };
   }, [router]);
 
-  if (loading) {
+  const inAuthGroup = segments[0] === "login";
+
+  if (loading || (!session && !inAuthGroup)) {
     return (
       <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "#F8FAFC" }}>
         <ActivityIndicator size="large" color="#1D4ED8" />

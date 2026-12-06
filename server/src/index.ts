@@ -10,6 +10,7 @@ import { policiesRouter } from "./routes/policies.js";
 import { auditRouter } from "./routes/audit.js";
 import { extractRouter } from "./routes/extract.js";
 import { cronRouter } from "./routes/cron.js";
+import { authRouter } from "./routes/auth.js";
 import { runDailyReport } from "./jobs/dailyReport.js";
 import { logger } from "./utils/logger.js";
 
@@ -45,6 +46,7 @@ app.get("/health", (_req, res) => {
 });
 
 // Routes
+app.use("/api/auth", authRouter);
 app.use("/api/profile", profileRouter);
 app.use("/api/policies", policiesRouter);
 app.get("/api/export.xlsx", (req, res, next) => {

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl } from "react-native
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "../src/i18n/index";
+import { useAuth } from "../src/context/AuthContext";
 import { BigButton } from "../src/components/BigButton";
 import { LangToggle } from "../src/components/LangToggle";
 import { getPendingOutbox } from "../src/db/index";
@@ -12,6 +13,7 @@ import { Policy } from "../src/lib/schemas/policy";
 
 export default function HomeScreen() {
   const { t, lang } = useI18n();
+  const { session } = useAuth();
   const router = useRouter();
   const [pendingCount, setPendingCount] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,10 +28,11 @@ export default function HomeScreen() {
   };
 
   const { data: policiesData, refetch: refetchPolicies } = useQuery<{ items: Policy[] }>({
-    queryKey: ["all-policies-count"],
+    queryKey: ["all-policies-count", session?.user?.id],
     queryFn: async () => {
       return apiFetch<{ items: Policy[] }>("/api/policies?limit=100");
     },
+    enabled: Boolean(session?.access_token),
     staleTime: 1000 * 30,
   });
 
@@ -62,7 +65,6 @@ export default function HomeScreen() {
         {/* Button 1: Add Policy */}
         <BigButton
           title={t.btnAddPolicy}
-          icon="➕"
           variant="primary"
           onPress={() => router.push("/add")}
         />
@@ -74,16 +76,11 @@ export default function HomeScreen() {
             totalCount !== undefined
               ? lang === "hi"
                 ? `कुल ${totalCount} पॉलिसियां देखें`
-                : lang === "hinglish"
-                ? `Total ${totalCount} policies dekhein`
                 : `View all ${totalCount} policies`
               : lang === "hi"
               ? "सभी दर्ज पॉलिसियां देखें"
-              : lang === "hinglish"
-              ? "Dekhein saari jodi hui policies"
               : "View all added policies"
           }
-          icon="📋"
           variant="secondary"
           onPress={() => router.push({ pathname: "/search", params: { filter: "all" } })}
         />
@@ -91,7 +88,6 @@ export default function HomeScreen() {
         {/* Button 3: Due Tomorrow / This Week */}
         <BigButton
           title={t.btnDueTomorrow}
-          icon="⏰"
           variant="success"
           onPress={() => router.push("/due")}
         />
@@ -99,7 +95,6 @@ export default function HomeScreen() {
         {/* Button 4: Search & Export */}
         <BigButton
           title={t.btnSearchExport}
-          icon="🔍"
           variant="outline"
           onPress={() => router.push("/search")}
         />

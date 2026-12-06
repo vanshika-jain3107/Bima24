@@ -9,7 +9,11 @@ import {
   TouchableOpacity,
   Alert,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { User } from "@supabase/supabase-js";
 import { supabase } from "../src/lib/supabase";
+import { apiFetch, ApiError, setAuthSessionCache } from "../src/lib/api";
+import { useAuth } from "../src/context/AuthContext";
 import { useI18n } from "../src/i18n/index";
 import { BigButton } from "../src/components/BigButton";
 import { SeniorInput } from "../src/components/SeniorInput";
@@ -17,6 +21,7 @@ import { LangToggle } from "../src/components/LangToggle";
 
 export default function LoginScreen() {
   const { t } = useI18n();
+  const { setManualSession } = useAuth();
 
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [name, setName] = useState("");
@@ -37,16 +42,48 @@ export default function LoginScreen() {
     setErrorMessage(null);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: password.trim(),
       });
 
-      if (error) {
-        setErrorMessage(error.message || t.loginError);
+      if (!error && data.session) {
+        setAuthSessionCache(data.session);
+        return;
       }
-    } catch {
-      setErrorMessage(t.loginError);
+
+      if (error) {
+        const msg = error.message || "";
+        const shouldUseProxy =
+          msg.includes("fetch failed") ||
+          msg.includes("UnknownHostException") ||
+          msg.includes("Network request failed") ||
+          msg.toLowerCase().includes("email not confirmed");
+
+        if (shouldUseProxy) {
+          const proxyRes = await apiFetch<{
+            session: { access_token: string; refresh_token: string };
+            user: User;
+          }>("/api/auth/login", {
+            method: "POST",
+            body: JSON.stringify({
+              email: email.trim(),
+              password: password.trim(),
+            }),
+          });
+          await setManualSession(proxyRes.session, proxyRes.user);
+        } else {
+          setErrorMessage(error.message || t.loginError);
+        }
+      }
+    } catch (err: unknown) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+          ? err.message
+          : t.loginError;
+      setErrorMessage(msg);
     } finally {
       setLoading(false);
     }
@@ -67,45 +104,33 @@ export default function LoginScreen() {
     setErrorMessage(null);
 
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password: password.trim(),
-        options: {
-          data: {
-            display_name: name.trim(),
-          },
-        },
+      // Create & auto-confirm via server proxy so no broken localhost:3000 email link is required
+      const proxyRes = await apiFetch<{
+        session: { access_token: string; refresh_token: string } | null;
+        user: User;
+      }>("/api/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({
+          email: email.trim(),
+          password: password.trim(),
+          displayName: name.trim(),
+          whatsappNumber: whatsapp.trim() || null,
+        }),
       });
 
-      if (error) {
-        setErrorMessage(error.message);
-        setLoading(false);
-        return;
-      }
-
-      // If user profile is created, update display_name and whatsapp_number
-      if (data.user) {
-        try {
-          await supabase
-            .from("profiles")
-            .update({
-              display_name: name.trim() || "Agent",
-              whatsapp_number: whatsapp.trim() || null,
-            })
-            .eq("agent_id", data.user.id);
-        } catch {
-          // ignore profile update error
-        }
-      }
-
-      if (data.session) {
-        // Automatically logged in!
+      if (proxyRes.session) {
+        await setManualSession(proxyRes.session, proxyRes.user);
       } else {
         Alert.alert("Bima24", t.signupSuccess);
         setMode("login");
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : t.error;
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+          ? err.message
+          : t.error;
       setErrorMessage(msg);
     } finally {
       setLoading(false);
@@ -113,10 +138,11 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.keyboardContainer}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <SafeAreaView style={styles.keyboardContainer} edges={["top", "left", "right"]}>
+      <KeyboardAvoidingView
+        style={styles.keyboardContainer}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -146,7 +172,7 @@ export default function LoginScreen() {
               activeOpacity={0.8}
             >
               <Text style={[styles.tabText, mode === "login" && styles.tabTextActive]}>
-                🔑 {t.btnLogin}
+                {t.btnLogin}
               </Text>
             </TouchableOpacity>
 
@@ -159,7 +185,7 @@ export default function LoginScreen() {
               activeOpacity={0.8}
             >
               <Text style={[styles.tabText, mode === "signup" && styles.tabTextActive]}>
-                ✨ {t.btnSignup}
+                {t.btnSignup}
               </Text>
             </TouchableOpacity>
           </View>
@@ -206,7 +232,7 @@ export default function LoginScreen() {
 
           {errorMessage ? (
             <View style={styles.errorBanner}>
-              <Text style={styles.errorText}>⚠️ {errorMessage}</Text>
+              <Text style={styles.errorText}>{errorMessage}</Text>
             </View>
           ) : null}
 
@@ -222,7 +248,6 @@ export default function LoginScreen() {
                   ? t.signingUp
                   : t.btnSignup
               }
-              icon={mode === "login" ? "🔐" : "✨"}
               onPress={mode === "login" ? handleLogin : handleSignUp}
               loading={loading}
               variant="primary"
@@ -249,7 +274,8 @@ export default function LoginScreen() {
           <Text style={styles.privacy}>{t.privacyNotice}</Text>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
@@ -261,7 +287,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,
-    paddingTop: 36,
+    paddingTop: 16,
     paddingBottom: 160, // generous bottom padding prevents keyboard from covering fields
   },
   header: {

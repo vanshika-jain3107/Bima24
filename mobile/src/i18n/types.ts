@@ -1,4 +1,4 @@
-export type Language = "hi" | "hinglish" | "en";
+export type Language = "hi" | "en";
 
 export interface Translations {
   appName: string;
