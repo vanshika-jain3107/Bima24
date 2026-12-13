@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Alert,
+  Modal,
+  Pressable,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -27,22 +29,41 @@ import {
   testAlarmIn10Seconds,
 } from "../src/lib/alarms";
 
+type CustomDueRange = "week" | "10days" | "15days" | "1month" | "2months" | "3months";
+
 export default function DueScreen() {
   const { t, lang } = useI18n();
   const router = useRouter();
   const { speak, test } = useLocalSearchParams<{ speak?: string; test?: string }>();
 
-  const [tab, setTab] = useState<"tomorrow" | "week">("tomorrow");
+  const [activeMode, setActiveMode] = useState<"tomorrow" | "custom">("tomorrow");
+  const [customRange, setCustomRange] = useState<CustomDueRange>("week");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isSpeakingState, setIsSpeakingState] = useState(false);
   const [hindiVoiceAvailable, setHindiVoiceAvailable] = useState<boolean | null>(null);
   const [dismissVoiceWarning, setDismissVoiceWarning] = useState(false);
   const [testingAlarm, setTestingAlarm] = useState(false);
   const hasSpokenRef = useRef(false);
 
+  const rangeOptions: Array<{ key: CustomDueRange; label: string }> = [
+    { key: "week", label: t.range1Week },
+    { key: "10days", label: t.range10Days },
+    { key: "15days", label: t.range15Days },
+    { key: "1month", label: t.range1Month },
+    { key: "2months", label: t.range2Months },
+    { key: "3months", label: t.range3Months },
+  ];
+
+  const selectedRangeLabel =
+    rangeOptions.find((opt) => opt.key === customRange)?.label || t.range1Week;
+  const effectiveRange = activeMode === "tomorrow" ? "tomorrow" : customRange;
+
   const { data, isLoading, error, refetch, isRefetching } = useQuery<{ items: Policy[]; date: string }>({
-    queryKey: ["policies-due", tab],
+    queryKey: ["policies-due", effectiveRange],
     queryFn: async () => {
-      const res = await apiFetch<{ items: Policy[]; date: string }>(`/api/policies/due?range=${tab}`);
+      const res = await apiFetch<{ items: Policy[]; date: string }>(
+        `/api/policies/due?range=${effectiveRange}`
+      );
       // Sync all upcoming 24h alarms in the background
       syncAllRenewalAlarms(false).catch(() => {});
       return res;
@@ -103,7 +124,7 @@ export default function DueScreen() {
     setIsSpeakingState(false);
     const count = policies.length;
     await snoozeRenewalAlarm(count);
-    Alert.alert("⏰ " + t.appName, t.snoozeSuccess, [{ text: t.ok }]);
+    Alert.alert(t.appName, t.snoozeSuccess, [{ text: t.ok }]);
   };
 
   const handleCall = (phone: string | null) => {
@@ -129,42 +150,88 @@ export default function DueScreen() {
     const ok = await testAlarmIn10Seconds();
     setTestingAlarm(false);
     if (ok) {
-      Alert.alert("🔔 " + t.appName, t.testAlarmScheduled, [{ text: t.ok }]);
+      Alert.alert(t.appName, t.testAlarmScheduled, [{ text: t.ok }]);
     } else {
-      Alert.alert("⚠️ " + t.appName, t.error, [{ text: t.ok }]);
+      Alert.alert(t.appName, t.error, [{ text: t.ok }]);
     }
   };
 
   return (
     <View style={styles.container}>
-      {/* Tabs: Tomorrow vs Week */}
+      {/* Tabs: Tomorrow (24h) vs Upcoming Duration Dropdown */}
       <View style={styles.tabContainer}>
         <TouchableOpacity
-          style={[styles.tab, tab === "tomorrow" && styles.tabActive]}
+          style={[styles.tab, activeMode === "tomorrow" && styles.tabActive]}
           onPress={() => {
             handleStopSpeaking();
-            setTab("tomorrow");
+            setActiveMode("tomorrow");
           }}
           activeOpacity={0.8}
         >
-          <Text style={[styles.tabText, tab === "tomorrow" && styles.tabTextActive]}>
+          <Text style={[styles.tabText, activeMode === "tomorrow" && styles.tabTextActive]}>
             {t.tabTomorrow} (24h)
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.tab, tab === "week" && styles.tabActive]}
+          style={[styles.tab, activeMode === "custom" && styles.tabActive]}
           onPress={() => {
             handleStopSpeaking();
-            setTab("week");
+            setActiveMode("custom");
+            setDropdownOpen(true);
           }}
           activeOpacity={0.8}
         >
-          <Text style={[styles.tabText, tab === "week" && styles.tabTextActive]}>
-            {t.tabWeek}
+          <Text
+            style={[styles.tabText, activeMode === "custom" && styles.tabTextActive]}
+            numberOfLines={1}
+          >
+            {selectedRangeLabel} ▼
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* Duration Dropdown Modal */}
+      <Modal
+        visible={dropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDropdownOpen(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setDropdownOpen(false)}>
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <Text style={styles.modalTitle}>{t.selectDuration}</Text>
+            {rangeOptions.map((opt) => {
+              const selected = opt.key === customRange;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[styles.modalOption, selected && styles.modalOptionActive]}
+                  onPress={() => {
+                    handleStopSpeaking();
+                    setCustomRange(opt.key);
+                    setActiveMode("custom");
+                    setDropdownOpen(false);
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.modalOptionText, selected && styles.modalOptionTextActive]}>
+                    {opt.label}
+                  </Text>
+                  {selected ? <Text style={styles.modalCheck}>✓</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              onPress={() => setDropdownOpen(false)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalCancelText}>{t.cancel}</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Hindi Voice Warning if Missing */}
       {hindiVoiceAvailable === false && !dismissVoiceWarning && (
@@ -624,5 +691,68 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: "#334155",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 18,
+    padding: 18,
+    elevation: 6,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginBottom: 12,
+    textAlign: "center",
+  },
+  modalOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+    marginBottom: 8,
+  },
+  modalOptionActive: {
+    backgroundColor: "#EFF6FF",
+    borderColor: "#1D4ED8",
+  },
+  modalOptionText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#334155",
+  },
+  modalOptionTextActive: {
+    color: "#1D4ED8",
+  },
+  modalCheck: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#1D4ED8",
+  },
+  modalCancelBtn: {
+    marginTop: 6,
+    paddingVertical: 12,
+    alignItems: "center",
+    borderRadius: 12,
+    backgroundColor: "#F1F5F9",
+  },
+  modalCancelText: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#475569",
   },
 });

@@ -102,6 +102,13 @@ export interface Translations {
   dueWeekTitle: string;
   tabTomorrow: string;
   tabWeek: string;
+  selectDuration: string;
+  range1Week: string;
+  range10Days: string;
+  range15Days: string;
+  range1Month: string;
+  range2Months: string;
+  range3Months: string;
   noDuePolicies: string;
   speakAloud: string;
   stopSpeaking: string;

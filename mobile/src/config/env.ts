@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const CURRENT_ACTIVE_TUNNEL = "https://life-same-placed-sites.trycloudflare.com";
+const CURRENT_ACTIVE_TUNNEL = "https://bima24.onrender.com";
 
 const mobileEnvSchema = z.object({
   EXPO_PUBLIC_SUPABASE_URL: z.string().url().default("https://nrnlmroxedgtmzpyluxu.supabase.co"),

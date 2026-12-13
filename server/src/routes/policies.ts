@@ -5,7 +5,7 @@ import { supabaseAdmin } from "../services/supabase.js";
 import { policyInputSchema, Policy } from "../schemas/policy.js";
 import { normalizePlate, normalizePhone, normalizeName } from "../utils/normalize.js";
 import { getTodayIST, getTomorrowIST } from "../utils/dates.js";
-import { addDays, format, subDays, addYears } from "date-fns";
+import { addDays, addMonths, format, subDays, addYears } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import { IST_TIMEZONE } from "../utils/dates.js";
 import { AppError } from "../middleware/errors.js";
@@ -35,22 +35,33 @@ export function mapPolicyRow(row: Record<string, unknown>): Policy {
   };
 }
 
-// GET /api/policies/due — Due Tomorrow or This Week
+type DueRange = "tomorrow" | "week" | "10days" | "15days" | "1month" | "2months" | "3months";
+
+const DUE_RANGE_END_DATE: Record<Exclude<DueRange, "tomorrow">, (now: Date) => Date> = {
+  week: (now) => addDays(now, 7),
+  "10days": (now) => addDays(now, 10),
+  "15days": (now) => addDays(now, 15),
+  "1month": (now) => addMonths(now, 1),
+  "2months": (now) => addMonths(now, 2),
+  "3months": (now) => addMonths(now, 3),
+};
+
+// GET /api/policies/due — Due Tomorrow (24h) or Selected Upcoming Range
 policiesRouter.get("/due", requireAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const agentId = req.agentId!;
-    const range = req.query.range === "week" ? "week" : "tomorrow";
+    const rawRange = typeof req.query.range === "string" ? req.query.range : "tomorrow";
+    const range: DueRange =
+      rawRange in DUE_RANGE_END_DATE ? (rawRange as DueRange) : "tomorrow";
 
-    let fromDate: string;
+    const fromDate = getTodayIST();
     let toDate: string;
 
     if (range === "tomorrow") {
-      fromDate = getTodayIST();
       toDate = getTomorrowIST();
     } else {
-      fromDate = getTodayIST();
       const zonedNow = toZonedTime(new Date(), IST_TIMEZONE);
-      toDate = format(addDays(zonedNow, 7), "yyyy-MM-dd");
+      toDate = format(DUE_RANGE_END_DATE[range](zonedNow), "yyyy-MM-dd");
     }
 
     const { data, error } = await supabaseAdmin

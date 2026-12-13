@@ -16,7 +16,7 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://nrnlmroxedgtmzpyluxu.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ybmxtcm94ZWRndG16cHlsdXh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwOTE0NDUsImV4cCI6MjExMDY2NzQ0NX0.ji9WQMc5QTm0Skc0uxVdRu-z3aNdG-qJRbLnaG04jvE",
-        "EXPO_PUBLIC_API_BASE_URL": "https://life-same-placed-sites.trycloudflare.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://bima24.onrender.com"
       }
     },
     "production": {}
